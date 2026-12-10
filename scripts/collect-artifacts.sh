@@ -20,19 +20,21 @@ case "$os" in
   linux)
     b=target/release/bundle
     machine="$(uname -m)"
-    bash -x scripts/rename-linux-packages.sh "$b"
+    bash scripts/rename-linux-packages.sh "$b"
     deb="$(one "$b/deb/*.deb")"
     pkg="$(dpkg-deb -f "$deb" Package)"
     arch="$(dpkg-deb -f "$deb" Architecture)"
     [[ "$pkg" == tzip ]] || { echo "Tên gói deb là '$pkg', mong đợi 'tzip'" >&2; exit 1; }
-    dpkg-deb -c "$deb" | grep -q ' ./usr/bin/tzip$' || { echo "Gói deb thiếu /usr/bin/tzip" >&2; exit 1; }
+    listing="$(dpkg-deb -c "$deb")"
+    grep -qE ' \./usr/bin/tzip$' <<<"$listing" || { echo "Gói deb thiếu /usr/bin/tzip" >&2; exit 1; }
     cp "$deb" "$out/tzip_${ver}_${arch}.deb"
 
     rpm="$(one "$b/rpm/*.rpm")"
     if command -v rpm >/dev/null; then
       name="$(rpm -qp --qf '%{NAME}' "$rpm")"
       [[ "$name" == tzip ]] || { echo "Tên gói rpm là '$name', mong đợi 'tzip'" >&2; exit 1; }
-      rpm -qpl "$rpm" | grep -qx '/usr/bin/tzip' || { echo "Gói rpm thiếu /usr/bin/tzip" >&2; exit 1; }
+      listing="$(rpm -qpl "$rpm")"
+      grep -qx '/usr/bin/tzip' <<<"$listing" || { echo "Gói rpm thiếu /usr/bin/tzip" >&2; exit 1; }
       cp "$rpm" "$out/tzip-${ver}-$(rpm -qp --qf '%{RELEASE}.%{ARCH}' "$rpm").rpm"
     else
       cp "$rpm" "$out/"

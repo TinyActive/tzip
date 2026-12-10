@@ -31,3 +31,5 @@ node_modules/
 .DS_Store
 Thumbs.db
 /x86_64-pc-windows-gnu
+# Bản cài đặt build thử đặt trong logo/
+/logo/*.exe

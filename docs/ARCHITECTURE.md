@@ -8,7 +8,7 @@ tzip/
 ├── crates/
 │   ├── archive-core/           Toàn bộ nghiệp vụ archive (thư viện Rust)
 │   ├── archive-cli/            Binary `tzip` (clap), dùng archive-core
-│   ├── archive-shell/          Tích hợp menu chuột phải (registry Windows, Dolphin/Nemo/Nautilus)
+│   ├── archive-shell/          Tích hợp menu chuột phải (registry Windows, Dolphin/Nemo/Nautilus) và đăng ký lệnh `tzip` vào PATH
 │   └── archive-desktop/        Backend Tauri 2: lớp lệnh mỏng bọc archive-core
 ├── apps/desktop-ui/            React + TypeScript + Vite (chỉ giao diện)
 ├── logo/                       Logo gốc (Logo_v.png vuông cho icon, Logo.png ngang cho giao diện/README)
@@ -74,6 +74,14 @@ Chỉ `tzip/` dùng nhiều luồng (`std::thread::scope` + kênh có giới h�
 - Windows: `*\shell\TZip` (kèm `AppliesTo` loại trừ đuôi archive), `Directory\shell\TZip`, `SystemFileAssociations\<đuôi>\shell\TZip` cho các đuôi archive; chế độ gộp dùng `SubCommands`. Mỗi lần cài là thay thế hoàn toàn (gỡ khóa `TZip*` cũ rồi ghi lại).
 - Explorer chạy **một tiến trình cho mỗi tệp được chọn**. `tauri-plugin-single-instance` chuyển các lần gọi sau về tiến trình đầu; backend gom các hành động giống nhau trong 600 ms (`launch::merge_action`) rồi báo frontend (`quick-actions`), nên chọn nhiều tệp vẫn thành một archive/một hàng đợi giải nén tuần tự.
 - Frontend lấy hành động bằng `take_quick_actions` (kéo, không mất sự kiện khi webview chưa sẵn sàng) và chạy qua đúng các lệnh `run_create/run_extract/run_test` như thao tác thủ công. Tiến trình khởi động chỉ để chạy `compress`/`extract-here`/`extract-folder` sẽ tự thoát khi hoàn tất sạch.
+
+### Đăng ký lệnh `tzip` (`archive-shell::cli_path`)
+
+Bộ cài mang theo `tzip` cạnh `tzip-desktop`; module này đăng ký nó cho **người dùng hiện tại** (không cần quyền admin, idempotent) để terminal mới gõ được `tzip`:
+
+- Windows: thêm thư mục chứa `tzip.exe` vào `HKCU\Environment\Path` (giữ kiểu `REG_EXPAND_SZ`, so sánh không phân biệt hoa thường/dấu `\` cuối, bỏ qua nếu đã có trong `PATH` máy do MSI thêm) rồi phát `WM_SETTINGCHANGE`.
+- macOS và AppImage: liên kết `~/.local/bin/tzip` (AppImage: tới bản sao `~/.local/share/tzip/bin/tzip` vì điểm gắn AppImage chỉ tạm thời) và khối `# >>> tzip >>>` trong `~/.zprofile` (macOS) hoặc `~/.profile` (Linux) cùng các profile đăng nhập đã có. Không ghi đè `tzip` của chương trình khác nếu không có `--force`; bỏ qua nếu `/usr/bin/tzip` (deb/rpm) đã tồn tại.
+- Điểm gọi: hook NSIS (`--cli-register` sau khi cài, `--shell-uninstall` khi gỡ), WiX fragment `windows/cli.wxs` cho MSI, mỗi lần mở ứng dụng bản release (sửa lại nếu mất), và `tzip path install|uninstall|status`. `tzip path uninstall` ghi tệp đánh dấu (`%APPDATA%\TZip` hoặc `~/.config/tzip`) để lần mở ứng dụng sau không tự đăng ký lại.
 
 ## apps/desktop-ui
 

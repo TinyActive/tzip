@@ -114,6 +114,7 @@ jobs:
             mkdir -p target/release
             lipo -create -output target/release/tzip \
               target/aarch64-apple-darwin/release/tzip target/x86_64-apple-darwin/release/tzip
+            codesign --force --sign - target/release/tzip
           else
             cargo build --release -p archive-cli
           fi
@@ -122,6 +123,20 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: node ../../apps/desktop-ui/node_modules/@tauri-apps/cli/tauri.js build --bundles ${{ matrix.bundles }} ${{ matrix.tauri_args }}
+      - name: Smoke test - install NSIS and use tzip in a new terminal
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: ./scripts/smoke-install-windows.ps1 -Kind nsis
+      - name: Smoke test - install MSI and use tzip in a new terminal
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: ./scripts/smoke-install-windows.ps1 -Kind msi
+      - name: Smoke test - install dmg and use tzip in a new terminal
+        if: matrix.platform == 'macos'
+        run: bash scripts/smoke-install-unix.sh macos
+      - name: Smoke test - AppImage registers the tzip command
+        if: matrix.name == 'linux-x64'
+        run: bash scripts/smoke-install-unix.sh appimage
       - name: Collect artifacts
         run: bash scripts/collect-artifacts.sh "${{ matrix.platform }}" "$VERSION" dist-out
       - uses: actions/upload-artifact@v4

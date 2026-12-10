@@ -49,6 +49,8 @@ cd crates/archive-desktop
 
 ## Đóng gói
 
+Build CLI **trước** (`cargo build --release -p archive-cli`, trên macOS gộp `lipo` hai kiến trúc rồi `codesign --force --sign -` như `release.yml`): bộ cài đóng gói `target/release/tzip[.exe]` (deb/rpm/AppImage: `/usr/bin/tzip` hoặc `usr/bin/tzip`; macOS: `TZip.app/Contents/MacOS/tzip`; NSIS: `windows/hooks.nsh`; MSI: `windows/cli.wxs`). Thiếu CLI thì bản NSIS báo lỗi biên dịch (`!error`), bản MSI thất bại ở bước WiX.
+
 ```bash
 cd crates/archive-desktop
 ../../apps/desktop-ui/node_modules/.bin/tauri build            # tất cả định dạng của nền tảng hiện tại
@@ -70,10 +72,12 @@ Logo gốc nằm ở `logo/`: `Logo_v.png` (vuông, chỉ dùng làm icon: exe, 
 
 - **Windows (NSIS)**: chạy `TZip_<ver>_x64-setup.exe` (cài vào thư mục của người dùng hiện tại). Gỡ cài đặt: *Settings → Apps → TZip → Uninstall*, hoặc chạy `uninstall.exe` trong thư mục cài đặt; trình gỡ tự xóa các mục menu chuột phải (hook `crates/archive-desktop/windows/hooks.nsh` gọi `tzip-desktop --shell-uninstall`, bỏ qua khi chỉ cập nhật). Hook này đã biên dịch được nhưng chưa được chạy thử gỡ cài đặt thật. Cấu hình TZip chỉ gồm lựa chọn ngôn ngữ lưu trong `localStorage` của webview.
 - Trình cài đặt NSIS còn đăng ký `.tzip` (`bundle.fileAssociations` trong `tauri.conf.json`) nên nhấn đúp `.tzip` mở bằng TZip ngay sau khi cài; các loại khác bật trong ứng dụng (nút **Mở bằng TZip**).
-- **Windows (portable)**: sao chép `tzip-desktop.exe` (và `tzip.exe`); xóa tệp để gỡ.
-- **Linux**: thêm kho apt/rpm của dự án (xem README, mục Cài đặt) rồi `sudo apt install tzip` / `sudo dnf install tzip`; hoặc `sudo apt install ./tzip_<ver>_amd64.deb`, hoặc `chmod +x TZip*.AppImage && ./TZip*.AppImage`. Gói deb/rpm cài thêm lệnh `tzip` vào `/usr/bin` (`bundle.linux.*.files` trong `tauri.conf.json`, cần build `archive-cli` trước `tauri build`).
-- **macOS**: kéo `TZip.app` vào Applications; gỡ bằng cách xóa ứng dụng.
-- **CLI**: sao chép `tzip` vào thư mục trong `PATH`.
+- **Lệnh `tzip` sau khi cài** (`archive-shell::cli_path`, xem `docs/ARCHITECTURE.md`): NSIS cài `tzip.exe` vào thư mục cài đặt và hook `NSIS_HOOK_POSTINSTALL` chạy `tzip-desktop.exe --cli-register` (thêm thư mục vào `PATH` người dùng); MSI cài `tzip.exe` và thêm `[INSTALLDIR]` vào `PATH` máy (`windows/cli.wxs`); gỡ cài đặt xóa mục `PATH` (NSIS: `--shell-uninstall`; MSI: Windows Installer). Terminal đang mở không thấy `PATH` mới, cần mở terminal mới.
+- **Windows (portable)**: sao chép `tzip-desktop.exe` (và `tzip.exe`); chạy `tzip path install` để thêm thư mục vào `PATH` người dùng; `tzip path uninstall` hoặc xóa tệp để gỡ.
+- **Linux**: thêm kho apt/rpm của dự án (xem README, mục Cài đặt) rồi `sudo apt install tzip` / `sudo dnf install tzip`; hoặc `sudo apt install ./tzip_<ver>_amd64.deb`, hoặc `chmod +x TZip*.AppImage && ./TZip*.AppImage`. Gói deb/rpm cài thêm lệnh `tzip` vào `/usr/bin` (`bundle.linux.*.files` trong `tauri.conf.json`, cần build `archive-cli` trước `tauri build`). AppImage chứa `usr/bin/tzip`; lần mở đầu (hoặc `./TZip*.AppImage --cli-register`) chép nó sang `~/.local/share/tzip/bin`, tạo `~/.local/bin/tzip` và khối `PATH` trong `~/.profile`.
+- **macOS**: kéo `TZip.app` vào Applications; gỡ bằng cách xóa ứng dụng (và `tzip path uninstall` nếu muốn xóa liên kết `~/.local/bin/tzip` cùng khối trong `~/.zprofile`). Lần mở đầu tạo `~/.local/bin/tzip` trỏ tới `TZip.app/Contents/MacOS/tzip`.
+- **CLI**: giải nén `tzip` rồi chạy `tzip path install` (hoặc sao chép vào thư mục trong `PATH`).
+- Ứng dụng bản release tự đăng ký lại mỗi lần mở (bỏ qua nếu người dùng đã chạy `tzip path uninstall`); bản debug (`cargo run`, `tauri dev`) không tự đăng ký.
 
 ## Tên sản phẩm và đóng gói chung cho Linux/Windows/macOS
 
@@ -108,7 +112,7 @@ node scripts/e2e-gui.mjs target\release\tzip-desktop.exe C:\Temp\tzip-e2e
 
 - `.github/workflows/ci.yml`: `fmt`, `clippy`, `test` trên Ubuntu/Windows/macOS và type-check/lint/test/build giao diện.
 - `.github/workflows/commit-lint.yml`: tiêu đề PR phải theo Conventional Commits.
-- `.github/workflows/release.yml`: sau khi CI xanh trên `main` (hoặc chạy tay), tự tính version từ git tag, build Linux (deb/rpm/AppImage; amd64 + arm64), Windows (NSIS/MSI/portable), macOS (universal dmg) và CLI `tzip`, tạo GitHub Release, rồi cập nhật kho apt/rpm có ký GPG trên GitHub Pages. Quy tắc version, thiết lập khóa GPG/Pages/ruleset và xử lý sự cố: [RELEASING.md](RELEASING.md).
+- `.github/workflows/release.yml`: sau khi CI xanh trên `main` (hoặc chạy tay), tự tính version từ git tag, build Linux (deb/rpm/AppImage; amd64 + arm64), Windows (NSIS/MSI/portable), macOS (universal dmg) và CLI `tzip`, **cài thử NSIS, MSI, dmg và AppImage rồi gõ `tzip --version` trong terminal mới** (`scripts/smoke-install-windows.ps1`, `scripts/smoke-install-unix.sh`), tạo GitHub Release, rồi cập nhật kho apt/rpm có ký GPG trên GitHub Pages. Quy tắc version, thiết lập khóa GPG/Pages/ruleset và xử lý sự cố: [RELEASING.md](RELEASING.md).
 
 ## Kết quả đã xác minh
 

@@ -37,7 +37,11 @@
     "fileAssociations": [{ "ext": ["tzip"], "name": "TZip Archive", "description": "TZip archive", "role": "Editor" }],
     "linux": {
       "deb": { "files": { "/usr/bin/tzip": "../../target/release/tzip" } },
-      "rpm": { "files": { "/usr/bin/tzip": "../../target/release/tzip" } }
+      "rpm": { "files": { "/usr/bin/tzip": "../../target/release/tzip" } },
+      "appimage": { "files": { "usr/bin/tzip": "../../target/release/tzip" } }
+    },
+    "macOS": {
+      "files": { "MacOS/tzip": "../../target/release/tzip" }
     },
     "windows": {
       "nsis": {
@@ -48,7 +52,12 @@
         "headerImage": "windows/nsis-header.bmp",
         "sidebarImage": "windows/nsis-sidebar.bmp"
       },
-      "wix": { "bannerPath": "windows/wix-banner.bmp", "dialogImagePath": "windows/wix-dialog.bmp" }
+      "wix": {
+        "bannerPath": "windows/wix-banner.bmp",
+        "dialogImagePath": "windows/wix-dialog.bmp",
+        "fragmentPaths": ["windows/cli.wxs"],
+        "componentRefs": ["TzipCli"]
+      }
     }
   }
 }

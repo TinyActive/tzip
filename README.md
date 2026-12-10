@@ -44,23 +44,25 @@ sudo dnf install tzip
 
 Cập nhật: `sudo dnf upgrade tzip`. Gỡ: `sudo dnf remove tzip`. Gói rpm cần `webkit2gtk4.1` nên chạy trên Fedora hiện hành; RHEL/Rocky/Alma 9 chưa có thư viện này nên **chưa được hỗ trợ**; openSUSE chưa được kiểm tra.
 
-Gói `tzip` cài cả ứng dụng giao diện (`tzip-desktop`, mục "TZip" trong menu ứng dụng) và lệnh `tzip`.
+Gói `tzip` cài cả ứng dụng giao diện (`tzip-desktop`, mục "TZip" trong menu ứng dụng) và lệnh `tzip` (`/usr/bin/tzip`).
 
 ### Linux khác (AppImage)
 
-Tải `TZip_<version>_amd64.AppImage` ở Releases, rồi `chmod +x TZip_*.AppImage && ./TZip_*.AppImage`.
+Tải `TZip_<version>_amd64.AppImage` ở Releases, rồi `chmod +x TZip_*.AppImage && ./TZip_*.AppImage`. AppImage có kèm lệnh `tzip`: lần đầu mở ứng dụng, TZip chép nó vào `~/.local/share/tzip/bin`, tạo liên kết `~/.local/bin/tzip` và thêm `~/.local/bin` vào `PATH` trong `~/.profile` (bỏ qua nếu đã cài gói deb/rpm). Không muốn mở giao diện: `./TZip_*.AppImage --cli-register`. Mở terminal mới để dùng `tzip`.
 
 ### Windows
 
-Tải `TZip_<version>_x64-setup.exe` (cài theo người dùng, không cần quyền admin) hoặc `TZip_<version>_x64_en-US.msi` ở Releases. Bản portable: `TZip_<version>_windows-x64-portable.zip` (`tzip-desktop.exe` + `tzip.exe`). Windows có thể hiện cảnh báo SmartScreen vì bản phát hành chưa ký mã (code signing): chọn *More info -> Run anyway*.
+Tải `TZip_<version>_x64-setup.exe` (cài theo người dùng, không cần quyền admin) hoặc `TZip_<version>_x64_en-US.msi` ở Releases. Cả hai cài kèm `tzip.exe` cạnh ứng dụng và **tự thêm thư mục cài đặt vào `PATH`** (bản NSIS: `PATH` của người dùng; bản MSI: `PATH` của máy), nên mở **cửa sổ terminal mới** là gõ được `tzip`. Gỡ cài đặt xóa mục `PATH` này. Bản portable: `TZip_<version>_windows-x64-portable.zip` (`tzip-desktop.exe` + `tzip.exe`); chạy `tzip path install` để thêm thư mục đó vào `PATH` của người dùng. Windows có thể hiện cảnh báo SmartScreen vì bản phát hành chưa ký mã (code signing): chọn *More info -> Run anyway*.
 
 ### macOS
 
-Tải `TZip_<version>_universal.dmg` (Intel và Apple Silicon), kéo TZip vào Applications. Bản phát hành chưa ký/notarize nên lần đầu có thể bị chặn: chuột phải ứng dụng -> *Open*, hoặc chạy `xattr -dr com.apple.quarantine /Applications/TZip.app`.
+Tải `TZip_<version>_universal.dmg` (Intel và Apple Silicon), kéo TZip vào Applications. Bản phát hành chưa ký/notarize nên lần đầu có thể bị chặn: chuột phải ứng dụng -> *Open*, hoặc chạy `xattr -dr com.apple.quarantine /Applications/TZip.app`. Lệnh `tzip` nằm trong `TZip.app/Contents/MacOS/tzip`; lần đầu mở ứng dụng, TZip tạo liên kết `~/.local/bin/tzip` và thêm `~/.local/bin` vào `PATH` trong `~/.zprofile` (không cần quyền admin). Không muốn mở giao diện: `/Applications/TZip.app/Contents/MacOS/tzip path install`. Mở terminal mới để dùng `tzip`. Shell khác zsh/bash (ví dụ fish) cần tự thêm `~/.local/bin` vào `PATH`.
 
 ### Chỉ dòng lệnh (`tzip`)
 
-Tải `tzip-<version>-<hệ điều hành>-<kiến trúc>.tar.gz` (hoặc dùng gói apt/rpm ở trên) và chép `tzip` vào thư mục trong `PATH`. Hoặc build từ mã nguồn: `cargo install --path crates/archive-cli`.
+Tải `tzip-<version>-<hệ điều hành>-<kiến trúc>.tar.gz` (hoặc dùng gói apt/rpm ở trên), giải nén rồi chạy `./tzip path install` để đăng ký lệnh cho người dùng hiện tại (Windows: `PATH` người dùng; macOS/Linux: `~/.local/bin` + profile của shell), hoặc tự chép `tzip` vào thư mục trong `PATH`. Hoặc build từ mã nguồn: `cargo install --path crates/archive-cli`.
+
+Quản lý đăng ký: `tzip path status` (có mở được trong terminal mới không), `tzip path uninstall` (gỡ và không tự đăng ký lại khi mở ứng dụng), `tzip path install` (đăng ký lại; `--force` để thay một `~/.local/bin/tzip` không phải của TZip).
 
 ### Kiểm tra tính toàn vẹn
 
@@ -99,7 +101,7 @@ Chưa hỗ trợ: 7Z, RAR, chia volume, bản ghi khôi phục (sửa lỗi) cho
 Mã nguồn được viết để chạy trên Windows 10/11, Linux và macOS. Trạng thái xác minh thực tế (xem [docs/BUILD.md](docs/BUILD.md)):
 
 - Windows 10/11 x64: đã build, chạy test và chạy thử giao diện trên máy phát triển (toolchain `x86_64-pc-windows-msvc`).
-- Linux, macOS: `archive-core` và `archive-cli` đã được `cargo check`/`clippy` cho target `x86_64-unknown-linux-gnu`. Workflow CI (`.github/workflows/ci.yml`) build/test trên Ubuntu, Windows và macOS mỗi lần đẩy lên GitHub; xem trạng thái ở huy hiệu CI phía trên. Gói cài đặt Linux/macOS/Windows do workflow Release build, **chưa được thử cài trên máy thật** ngoài môi trường CI.
+- Linux, macOS: `archive-core` và `archive-cli` đã được `cargo check`/`clippy` cho target `x86_64-unknown-linux-gnu`. Workflow CI (`.github/workflows/ci.yml`) build/test trên Ubuntu, Windows và macOS mỗi lần đẩy lên GitHub; xem trạng thái ở huy hiệu CI phía trên. Gói cài đặt Linux/macOS/Windows do workflow Release build, **chưa được thử cài trên máy thật** ngoài môi trường CI. Workflow Release cài thử NSIS, MSI, dmg và AppImage trên máy chạy CI và gõ `tzip --version` trong một terminal mới trước khi phát hành (`scripts/smoke-install-*`).
 
 ## Dùng nhanh
 
@@ -150,7 +152,7 @@ tzip decompress report.log.gz --output report.log
 tzip formats
 ```
 
-Để gõ `tzip ...` ở bất kỳ đâu, cài vào `PATH` bằng `cargo install --path crates/archive-cli` (hoặc chép `tzip`/`tzip.exe` vào một thư mục trong `PATH`). Ứng dụng giao diện là `tzip-desktop` (hoặc dùng trình cài đặt/shortcut "TZip").
+Các bộ cài (NSIS/MSI, dmg, AppImage, deb/rpm) tự đăng ký lệnh `tzip` (xem mục Cài đặt); với bản portable hoặc tar.gz dùng `tzip path install`, hoặc `cargo install --path crates/archive-cli`. Ứng dụng giao diện là `tzip-desktop` (hoặc dùng trình cài đặt/shortcut "TZip").
 
 Tùy chọn chung: `--quiet`, `--json`, `--help`, `--version`. Mật khẩu **không** nhận qua tham số dòng lệnh: dùng `--password` (nhập ẩn) hoặc `--password-env VAR`.
 

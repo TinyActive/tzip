@@ -38,11 +38,21 @@ if ($Kind -eq 'nsis') {
 } else {
     $msi = (Get-ChildItem 'target/release/bundle/msi/*.msi' | Select-Object -First 1).FullName
     $dir = Join-Path $env:ProgramFiles 'TZip'
-    Invoke-Installer 'msiexec.exe' @('/i', "`"$msi`"", '/qn', '/norestart')
+    # The MSI takes its install folder from HKCU\Software\<publisher>\<product>, which the per-user NSIS package writes;
+    # start from a clean machine so that the NSIS run above cannot redirect the MSI to its own folder.
+    Remove-Item 'HKCU:\Software\tzip' -Recurse -Force -ErrorAction SilentlyContinue
+    $msiLog = Join-Path $env:TEMP 'tzip-msi-install.log'
+    Invoke-Installer 'msiexec.exe' @('/i', "`"$msi`"", '/qn', '/norestart', '/l*v', "`"$msiLog`"")
 }
 
 foreach ($f in 'tzip.exe', 'tzip-desktop.exe') {
-    if (-not (Test-Path (Join-Path $dir $f))) { throw "$f was not installed to $dir" }
+    if (-not (Test-Path (Join-Path $dir $f))) {
+        if ($Kind -eq 'msi' -and (Test-Path $msiLog)) {
+            Select-String -Path $msiLog -Pattern 'INSTALLDIR|Installing product|Installation (success|failed)' | Select-Object -Last 10 | ForEach-Object { Write-Host $_.Line }
+        }
+        Get-ChildItem $env:ProgramFiles, $env:LOCALAPPDATA -Recurse -Depth 3 -Filter tzip.exe -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "found $($_.FullName)" }
+        throw "$f was not installed to $dir"
+    }
 }
 if (-not (Test-OnPath $dir)) { throw "$dir is not on PATH after installing the $Kind package" }
 

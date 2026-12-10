@@ -1,6 +1,6 @@
 # Định dạng được hỗ trợ
 
-Mọi dòng "Có" dưới đây đều có test tạo/đọc thực tế trong `crates/archive-core/tests` (và `crates/archive-cli/tests`).
+Mọi dòng "Có" dưới đây (và mục [Archive nhiều phần](#archive-nhiều-phần-multi-volume)) đều có test tạo/đọc thực tế trong `crates/archive-core/tests` (và `crates/archive-cli/tests`).
 
 ## Ma trận
 
@@ -49,6 +49,21 @@ Chọn "Store" với định dạng không hỗ trợ trả lỗi rõ ràng (CLI
 - **Luồng đơn**: hỗ trợ nhiều member nối tiếp (gzip/bzip2/xz); CRC/checksum của luồng được kiểm tra. Tệp zstd do TZip tạo có checksum nội dung (bật từ phiên bản này); tệp `.zst`/`.tar.zst` tạo bởi bản cũ hơn hoặc công cụ khác có thể không có checksum, khi đó hỏng dữ liệu bên trong có thể không bị `test` phát hiện.
 - **TAR không có checksum cho dữ liệu**: `.tar` thuần không phát hiện được hỏng trong thân tệp; hãy dùng `.tzip`, `.zip` hoặc codec có checksum khi cần phát hiện lỗi.
 
+## Archive nhiều phần (multi-volume)
+
+`create --volume-size <SIZE>` (CLI) hoặc mục **Chia thành nhiều phần** (giao diện) cắt archive thành các tệp có dung lượng tối đa `SIZE` (tối thiểu 64 KiB, tối đa 65 534 phần). Hai kiểu đặt tên, chọn bằng `--volume-style`:
+
+| Kiểu | Tên tệp | Áp dụng cho | Tương thích |
+|---|---|---|---|
+| `numbered` (mặc định) | `name.ext.001`, `.002`, … (đủ 3 chữ số, thành 4 chữ số từ phần 1000) | mọi định dạng tạo được (zip, tzip, tar, tar.gz, tar.bz2, tar.xz, tar.zst) | 7-Zip (`-v`), WinRAR, HJSplit, `split`/`cat`: nối các phần theo thứ tự ra đúng archive gốc |
+| `zip` | `name.z01`, `name.z02`, …, `name.zip` (đĩa cuối) | chỉ ZIP | ZIP chia theo APPNOTE 8.5 (WinZip, 7-Zip, WinRAR): dấu `PK\x07\x08` ở đầu đĩa 1, số đĩa trong danh mục trung tâm, không cắt ngang header |
+
+- **Đọc**: `list`, `test`, `extract` (và giao diện) nhận **phần bất kỳ** của bộ, tự tìm các phần còn lại cùng thư mục (không phân biệt hoa/thường của hậu tố); chỉ cần các phần nằm chung thư mục. Thiếu phần giữa chừng hoặc phần đầu báo lỗi `missing_volume` kèm tên tệp thiếu; thiếu phần cuối của kiểu `numbered` làm archive bị cắt cụt nên báo `corrupt`. Với `.zip` (đĩa cuối), TZip chỉ coi là bộ nhiều đĩa khi cạnh nó có `.z01` và bản ghi cuối cho biết đây không phải đĩa 0.
+- **Ghi**: archive được tạo (và kiểm tra lại nếu bật `verify`) thành một tệp tạm rồi mới cắt, mỗi phần ghi ra tệp tạm trong thư mục đích và cả bộ chỉ được đổi tên vào chỗ khi đã đủ. Hủy hoặc lỗi giữa chừng không để lại phần nào; vì vậy cần dư dung lượng khoảng gấp đôi archive trong lúc tạo. Không ghi đè bộ có sẵn nếu thiếu `--overwrite`; khi ghi đè, các phần thừa của bộ cũ lớn hơn được xóa sau khi bộ mới đã vào chỗ. Chính các phần đầu ra không bao giờ bị nén vào archive.
+- ZIP kiểu `zip` có thể ngắn hơn cỡ yêu cầu ở một số đĩa vì không cắt ngang header; nếu cả archive vừa một đĩa thì tạo `.zip` thường (không có dấu `PK\x07\x08`). Kiểu `numbered` luôn tạo `.001` ngay cả khi chỉ có một phần (như 7-Zip).
+- Mở bộ ZIP nhiều đĩa không sao chép dữ liệu: TZip dựng danh mục trung tâm trong bộ nhớ (giới hạn 512 MiB) với offset tuyệt đối trên luồng nối các đĩa và kiểm tra mọi số đĩa/offset theo kích thước tệp thật.
+- Không đăng ký `.001`/`.z01` làm đuôi mặc định của TZip (đuôi dùng chung với công cụ khác); mở bằng nút **Mở archive**, kéo thả, menu chuột phải hoặc dòng lệnh.
+- Kiểm thử chéo trên Windows với 7-Zip 24.09 và WinRAR 7.1 (`scripts/interop-volumes.ps1`, chạy tay, không nằm trong CI): 7-Zip kiểm tra/giải nén bộ `.001` (zip, tar.gz, tar.zst) và bộ `.z01`/`.zip` do TZip tạo; WinRAR giải nén bộ `.zip.001` và bộ `.zip` nhiều đĩa (mở bằng tệp `.zip`; mở bằng `.z01` thì WinRAR báo lỗi); TZip đọc bộ `.zip.001` và `.tar.gz.001` do 7-Zip tạo. Chưa thử với tệp do WinZip hay Info-ZIP tạo. RAR/7z volume (`.part1.rar`, `.r00`, `.7z.001`) không thuộc phạm vi vì TZip chưa hỗ trợ 7Z/RAR.
 ## Chưa hỗ trợ
 
-7Z, RAR, chia volume (ZIP/TZIP), khôi phục dữ liệu hỏng (Reed-Solomon), tạo/giải nén ZIP bằng phương thức LZMA/PPMd/WavPack, mã hóa cho TAR, khôi phục symlink/hard link, tệp TAR sparse, ZIP64 nhiều đĩa.
+7Z, RAR (kể cả volume `.part1.rar`, `.r00`, `.7z.001` của chúng), khôi phục dữ liệu hỏng (Reed-Solomon), tạo/giải nén ZIP bằng phương thức LZMA/PPMd/WavPack, mã hóa cho TAR, khôi phục symlink/hard link, tệp TAR sparse.

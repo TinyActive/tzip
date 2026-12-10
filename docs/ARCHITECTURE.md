@@ -27,8 +27,9 @@ Nguyên tắc: **mọi logic đọc/ghi/nén/giải nén/kiểm tra/bảo vệ h
 | `control` | `CancellationToken`, `Control` (hủy, callback tiến trình, callback xung đột), `Progress`, `Tracker` (tính tốc độ/ETA, giới hạn tần suất 10 Hz, vòng sao chép có thể hủy) |
 | `safe_path` | `sanitize_entry_path`: chặn tuyệt đối/UNC/ổ đĩa/`..`/NUL và (chế độ nghiêm ngặt) quy tắc tên Windows |
 | `sources` | Duyệt thư mục nguồn khi tạo archive, không theo symlink, phát hiện trùng tên |
-| `create` | Tạo ZIP (store/deflate, AES-256), TZIP và TAR (+codec); ghi vào tệp tạm cùng thư mục, (tùy chọn) đọc lại kiểm tra, rồi đổi tên |
+| `create` | Tạo ZIP (store/deflate, AES-256), TZIP và TAR (+codec); ghi vào tệp tạm cùng thư mục, (tùy chọn) đọc lại kiểm tra, rồi đổi tên; với `volume_size` thì cắt tệp tạm thành các phần (`volume`) trước khi đổi tên |
 | `tzip` | Định dạng `.tzip`: `spec` (bố cục), `crypto` (Argon2id + XChaCha20-Poly1305), `writer` (nén song song), `reader` (index + giải nén song song); xem [TZIP.md](TZIP.md) |
+| `volume` | Archive nhiều phần: `naming` (tên phần, tìm cả bộ từ phần bất kỳ), `reader` (`MultiReader`: Read + Seek trên nhiều tệp, dùng cho mọi driver đọc), `split` (cắt tệp tạm thành các phần rồi đổi tên cả bộ), `zipspan` (ZIP nhiều đĩa APPNOTE 8.5: ghi lại số đĩa/offset khi ghi, dựng danh mục trung tâm ảo khi đọc) |
 | `codec` | Bộ giải mã/mã hóa gzip, bzip2, xz, zstd dạng luồng |
 | `stream` | `compress_file` / `decompress_file` cho GZ/BZ2/XZ/ZST |
 | `engine` | Động cơ đọc dùng chung cho `list`, `test`, `extract` (driver ZIP, TZIP, TAR, luồng đơn) |
@@ -39,7 +40,7 @@ API công khai (`lib.rs`): `create_archive`, `list_archive`, `test_archive`, `ex
 
 ### Luồng xử lý giải nén
 
-1. `detect_format` đọc magic number của tệp.
+1. `detect_format` đọc magic number của tệp (qua `volume::open_input`: nếu là một phần của archive nhiều phần thì đọc cả bộ như một luồng).
 2. `Engine` được tạo với `Mode::Extract`. Với ZIP, đọc trước metadata của mọi mục (không đọc dữ liệu) để biết tổng số mục/bytes và kiểm tra giới hạn số mục. Với TAR, đọc tuần tự qua bộ giải nén dạng luồng.
 3. Với mỗi mục, `Engine::plan` quyết định: bỏ qua (không được chọn, liên kết, tệp đặc biệt), tạo thư mục, hoặc cần đọc dữ liệu của tệp (đã giải quyết xung đột theo chính sách).
 4. `Engine::consume` sao chép dữ liệu vào **tệp tạm trong thư mục đích**, áp giới hạn dung lượng/tỷ lệ nén trên số byte thực sự đọc ra (không tin header), rồi mới `persist` (đổi tên). Tệp lỗi/bị hủy không để lại tệp dở.

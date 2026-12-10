@@ -79,6 +79,7 @@ Mỗi release có tệp `SHA256SUMS`: `sha256sum -c SHA256SUMS --ignore-missing`
 - **.tzip**: nén và giải nén **song song** trên nhiều lõi theo mặc định (cả nhiều tệp lẫn một tệp lớn), tự đọc lại kiểm tra archive trước khi lưu, phát hiện chính xác khối/tệp hỏng và vẫn giải nén phần còn lại, có mật khẩu (mã hóa cả tên tệp).
 - **Menu chuột phải** (kiểu WinRAR): tệp thường/thư mục hiện "Nén thành .zip / .tar.gz / …" và "Thêm vào archive…"; tệp nén hiện "Giải nén tại đây / vào thư mục cùng tên / vào… / Kiểm tra / Mở bằng TZip". Người dùng chọn mục nào hiện và có gộp trong menu con "TZip" hay không (nút **Menu chuột phải** trên thanh công cụ hoặc `tzip shell install`). Xem mục bên dưới.
 - Bảo vệ: path traversal/Zip Slip, đường dẫn tuyệt đối/UNC/ổ đĩa, tên thiết bị Windows, symlink, archive bomb (giới hạn dung lượng, số mục, độ sâu, tỷ lệ nén). Xem [docs/SECURITY.md](docs/SECURITY.md).
+- **Archive nhiều phần (multi-volume)**: chia archive thành các tệp có dung lượng tối đa tùy chọn và mở/kiểm tra/giải nén lại từ phần bất kỳ. Hai chuẩn: chia thô `.001`, `.002`… (7-Zip, WinRAR; mọi định dạng) và ZIP nhiều đĩa `.z01`… `.zip` (WinZip; chỉ ZIP). Xem [docs/FORMATS.md](docs/FORMATS.md#archive-nhiều-phần-multi-volume).
 - ZIP mã hóa AES-256 (tạo và giải nén). Có thể đọc ZIP dùng ZipCrypto cũ nhưng TZip **không tạo** ZipCrypto.
 
 ## Định dạng
@@ -94,7 +95,7 @@ Mỗi release có tệp `SHA256SUMS`: `sha256sum -c SHA256SUMS --ignore-missing`
 | TAR.ZST | Có | Có | |
 | GZ, BZ2, XZ, ZST | Có | Có | Một tệp (không phải archive nhiều tệp) |
 
-Chưa hỗ trợ: 7Z, RAR, chia volume, bản ghi khôi phục (sửa lỗi) cho TZIP, mã hóa TAR, khôi phục symlink/hard link, menu chuột phải trên macOS. Chi tiết: [docs/FORMATS.md](docs/FORMATS.md).
+Chưa hỗ trợ: 7Z, RAR (kể cả volume `.part1.rar`/`.r00`/`.7z.001` của chúng), bản ghi khôi phục (sửa lỗi) cho TZIP, mã hóa TAR, khôi phục symlink/hard link, menu chuột phải trên macOS. Chi tiết: [docs/FORMATS.md](docs/FORMATS.md).
 
 ## Hệ điều hành
 
@@ -143,7 +144,10 @@ tzip create --format tar.gz --compression normal --output backup.tar.gz ./data
 tzip create --output backup.tzip ./Documents ./Photos            # song song, tự kiểm tra sau khi nén
 tzip create --output big.tzip --threads 8 --block-size 8M ./data   # tùy chỉnh số luồng/khối
 tzip create --output secret.tzip --password ./Documents           # mã hóa (tên tệp cũng được mã hóa)
+tzip create --output backup.zip --volume-size 100M ./data          # backup.zip.001, .002… (7-Zip/WinRAR)
+tzip create --output backup.zip -v 700M --volume-style zip ./data  # backup.z01… backup.zip (WinZip)
 tzip list backup.zip
+tzip extract backup.zip.002 --output ./restored             # phần bất kỳ của bộ
 tzip extract backup.zip --output ./restored
 tzip extract backup.zip --output ./restored --include "docs/*"
 tzip test backup.zip

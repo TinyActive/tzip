@@ -1,0 +1,45 @@
+name: Debug RPM
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rpm:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-linux-x64
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf libfuse2 rpm cpio file
+      - run: npm ci
+        working-directory: apps/desktop-ui
+      - run: cargo build --release -p archive-cli
+      - working-directory: crates/archive-desktop
+        run: node ../../apps/desktop-ui/node_modules/@tauri-apps/cli/tauri.js build --bundles deb,rpm
+      - name: Diagnose
+        run: |
+          set +e
+          b=target/release/bundle
+          ls -l $b/rpm $b/deb
+          f=$(ls $b/rpm/*.rpm | head -n1)
+          file "$f"
+          rpm -qp --qf 'comp=%{PAYLOADCOMPRESSOR} fmt=%{PAYLOADFORMAT}\n' "$f"
+          rpm -qpl "$f"
+          rpm -qp --requires "$f"
+          mkdir -p /tmp/x1 && cd /tmp/x1 && rpm2cpio "$OLDPWD/$f" > /tmp/p.cpio; echo "rpm2cpio exit $?"; file /tmp/p.cpio; ls -l /tmp/p.cpio
+          cpio -idmv < /tmp/p.cpio 2>&1 | tail -n 20; echo "cpio exit ${PIPESTATUS[0]}"
+          cd "$OLDPWD"
+          mkdir -p /tmp/x2 && cd /tmp/x2 && (rpm2archive "$OLDPWD/$f" | tar -tz 2>&1 | head -n 20); echo "rpm2archive exit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-bundles
+          path: |
+            target/release/bundle/rpm/*.rpm
+            target/release/bundle/deb/*.deb

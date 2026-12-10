@@ -60,7 +60,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          dnf -y install curl
+          command -v curl >/dev/null || dnf -y install curl
           curl -fsSL -o /etc/yum.repos.d/tzip.repo https://tinyactive.github.io/tzip/rpm/tzip.repo
           dnf -y install tzip
           rpm -q tzip

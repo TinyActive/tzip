@@ -11,6 +11,8 @@
 
 - Liên kết tệp (nhấn đúp để mở, Windows): trình cài đặt NSIS đăng ký `.tzip`; hộp thoại **Mở bằng TZip** trong ứng dụng đặt/bỏ chương trình mặc định cho `.tzip`, `.zip`, `.tar`, `.gz`/`.tgz`, `.bz2`/`.tbz2`, `.xz`/`.txz`, `.zst`/`.tzst` chỉ trong HKCU, lưu và khôi phục chương trình cũ, đăng ký TZip ở trang Ứng dụng mặc định, và thanh nhắc một lần nếu `.tzip` chưa thuộc TZip. Trình gỡ cài đặt gỡ các liên kết này (`archive-shell::assoc`).
 
+- Lệnh `tzip` tự có sau khi cài (Windows, macOS, AppImage): bộ cài NSIS/MSI, dmg và AppImage đóng gói kèm `tzip` và đăng ký cho người dùng hiện tại (Windows: thêm vào `PATH`; macOS/AppImage: `~/.local/bin/tzip` + khối `PATH` trong profile shell), module `archive-shell::cli_path`; lệnh mới `tzip path install|uninstall|status`, cờ `tzip-desktop --cli-register|--cli-unregister`, bản release tự sửa đăng ký mỗi lần mở; gỡ cài đặt NSIS/MSI xóa mục `PATH`. Workflow Release cài thử từng bộ cài và chạy `tzip --version` trong terminal mới (`scripts/smoke-install-*`) và `codesign` ad-hoc `tzip` sau `lipo` trên macOS.
+
 ### Xác minh trên GitHub Actions
 
 - CI (`cargo fmt`, `clippy -D warnings`, `cargo test --workspace`, kiểm tra giao diện) đạt trên Ubuntu, Windows và macOS, kể cả các test phụ thuộc Unix trước đây chưa chạy được.
@@ -26,6 +28,7 @@ Một lần đo trên 255 MB tổng hợp (4 luồng logic): `.tzip` Normal 2,30
 - `.tar.zst`/`.zst` do TZip tạo giờ có checksum nội dung zstd; trước đây hỏng dữ liệu bên trong không bị `test`/`extract` phát hiện (kiểm thử `damaged_data_is_detected_by_test_and_extract`).
 - TAR: tệp nguồn bị rút ngắn giữa lúc quét và lúc đọc từng tạo ra archive hỏng mà không báo lỗi; nay tạo thất bại và không để lại archive. Tệp lớn lên được cắt đúng kích thước đã quét kèm cảnh báo; ZIP/TZIP cảnh báo khi kích thước thay đổi (`files_changing_while_archiving_do_not_corrupt_the_archive`).
 - Sau khi đổi tên archive vừa tạo, đồng bộ thư mục chứa (Unix) để bền hơn khi mất điện.
+- Cài bằng NSIS/MSI, dmg hoặc AppImage không có lệnh `tzip` (chỉ có `tzip-desktop`, `tzip` không chạy được trong terminal); nay bộ cài đi kèm CLI và đăng ký vào `PATH`.
 
 ## 0.1.0 – phiên bản đầu
 

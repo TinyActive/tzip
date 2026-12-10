@@ -123,6 +123,10 @@ jobs:
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: node ../../apps/desktop-ui/node_modules/@tauri-apps/cli/tauri.js build --bundles ${{ matrix.bundles }} ${{ matrix.tauri_args }}
+      - name: Check - binaries do not need the Visual C++ Redistributable
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: ./scripts/check-static-crt.ps1
       - name: Smoke test - install NSIS and use tzip in a new terminal
         if: matrix.platform == 'windows'
         shell: pwsh

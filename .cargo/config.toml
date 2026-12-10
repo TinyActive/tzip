@@ -1,0 +1,5 @@
+# Link the MSVC C runtime statically so tzip.exe / tzip-desktop.exe run on Windows machines without the
+# Microsoft Visual C++ Redistributable (otherwise: "VCRUNTIME140.dll was not found").
+# Do not set RUSTFLAGS in CI: it overrides `rustflags` below. Checked by scripts/check-static-crt.ps1.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

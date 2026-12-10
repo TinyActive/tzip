@@ -52,7 +52,7 @@ Tải `TZip_<version>_amd64.AppImage` ở Releases, rồi `chmod +x TZip_*.AppIm
 
 ### Windows
 
-Tải `TZip_<version>_x64-setup.exe` (cài theo người dùng, không cần quyền admin) hoặc `TZip_<version>_x64_en-US.msi` ở Releases. Cả hai cài kèm `tzip.exe` cạnh ứng dụng và **tự thêm thư mục cài đặt vào `PATH`** (bản NSIS: `PATH` của người dùng; bản MSI: `PATH` của máy), nên mở **cửa sổ terminal mới** là gõ được `tzip`. Gỡ cài đặt xóa mục `PATH` này. Bản portable: `TZip_<version>_windows-x64-portable.zip` (`tzip-desktop.exe` + `tzip.exe`); chạy `tzip path install` để thêm thư mục đó vào `PATH` của người dùng. Windows có thể hiện cảnh báo SmartScreen vì bản phát hành chưa ký mã (code signing): chọn *More info -> Run anyway*.
+Tải `TZip_<version>_x64-setup.exe` (cài theo người dùng, không cần quyền admin) hoặc `TZip_<version>_x64_en-US.msi` ở Releases. Cả hai cài kèm `tzip.exe` cạnh ứng dụng và **tự thêm thư mục cài đặt vào `PATH`** (bản NSIS: `PATH` của người dùng; bản MSI: `PATH` của máy), nên mở **cửa sổ terminal mới** là gõ được `tzip`. Gỡ cài đặt xóa mục `PATH` này. Bản portable: `TZip_<version>_windows-x64-portable.zip` (`tzip-desktop.exe` + `tzip.exe`); chạy `tzip path install` để thêm thư mục đó vào `PATH` của người dùng. Không cần cài thêm Microsoft Visual C++ Redistributable (CRT được link tĩnh vào `tzip.exe` và `tzip-desktop.exe`). Windows có thể hiện cảnh báo SmartScreen vì bản phát hành chưa ký mã (code signing): chọn *More info -> Run anyway*.
 
 ### macOS
 

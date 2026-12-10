@@ -1,4 +1,4 @@
-<p align="center"><img src="logo/Logo_v_transparent.png" alt="TZip" width="160" /></p>
+<p align="center"><img src="logo/Logo_banner.png" alt="TZip" width="320" /></p>
 
 # TZip
 

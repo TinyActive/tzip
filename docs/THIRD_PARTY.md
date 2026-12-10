@@ -29,6 +29,7 @@ TZip phát hành theo giấy phép MIT. Bảng dưới liệt kê các phụ thu
 | tauri-plugin-dialog, tauri-plugin-opener | 2.x | Apache-2.0 OR MIT | hộp thoại chọn tệp, "hiện trong thư mục" |
 | tauri-plugin-single-instance | 2.x | Apache-2.0 OR MIT | gom các lần gọi từ menu chuột phải vào một tiến trình |
 | winreg (chỉ Windows) | 0.56 | MIT | ghi mục menu chuột phải vào registry |
+| tauri-winres (build, chỉ Windows) | 0.3.x | MIT | nhúng icon vào `tzip.exe` |
 
 Ứng dụng desktop trên Windows dùng Microsoft Edge WebView2 Runtime (cài riêng/hệ điều hành cung cấp theo điều khoản của Microsoft).
 

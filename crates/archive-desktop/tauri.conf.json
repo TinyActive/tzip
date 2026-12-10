@@ -40,7 +40,15 @@
       "rpm": { "files": { "/usr/bin/tzip": "../../target/release/tzip" } }
     },
     "windows": {
-      "nsis": { "installMode": "currentUser", "languages": ["English", "Vietnamese"], "installerHooks": "windows/hooks.nsh" }
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["English", "Vietnamese"],
+        "installerHooks": "windows/hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "windows/nsis-header.bmp",
+        "sidebarImage": "windows/nsis-sidebar.bmp"
+      },
+      "wix": { "bannerPath": "windows/wix-banner.bmp", "dialogImagePath": "windows/wix-dialog.bmp" }
     }
   }
 }

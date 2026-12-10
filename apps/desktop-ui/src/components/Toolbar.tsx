@@ -28,7 +28,9 @@ export function Toolbar(p: Props) {
   );
   return (
     <div className="toolbar" role="toolbar" aria-label="TZip">
-      <img className="brand" src="/logo.png" alt="TZip" width={30} height={30} draggable={false} />
+      <span className="brand">
+        <img src="/logo-wide.png" alt="TZip" width={60} height={28} draggable={false} />
+      </span>
       <span className="sep" />
       {btn("plus", t("toolbar_add_files"), p.onAddFiles, false)}
       {btn("folderPlus", t("toolbar_add_folder"), p.onAddFolder, false)}

@@ -11,7 +11,7 @@ tzip/
 │   ├── archive-shell/          Tích hợp menu chuột phải (registry Windows, Dolphin/Nemo/Nautilus)
 │   └── archive-desktop/        Backend Tauri 2: lớp lệnh mỏng bọc archive-core
 ├── apps/desktop-ui/            React + TypeScript + Vite (chỉ giao diện)
-├── logo/                       Logo gốc (Logo_v.png vuông, Logo.png ngang)
+├── logo/                       Logo gốc (Logo_v.png vuông cho icon, Logo.png ngang cho giao diện/README)
 ├── scripts/                    make-logo.mjs, e2e-gui.mjs
 └── docs/
 ```

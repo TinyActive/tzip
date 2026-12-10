@@ -77,9 +77,28 @@ fn io_err(context: String, e: io::Error) -> ShellError {
     ShellError::io(context, e)
 }
 
+/// File that remembers where the link created by TZip points, so a CLI-only install (no `tzip-desktop` beside it) is
+/// still recognised as ours later.
+fn record_path(env: &Env) -> PathBuf {
+    env.data_dir.parent().unwrap_or(&env.data_dir).join("cli-link")
+}
+
+fn recorded(env: &Env) -> Option<PathBuf> {
+    fs::read_to_string(record_path(env)).ok().map(|s| PathBuf::from(s.trim()))
+}
+
+fn write_record(env: &Env, target: &Path) -> Result<()> {
+    let path = record_path(env);
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| io_err(format!("cannot create {}", dir.display()), e))?;
+    }
+    fs::write(&path, target.display().to_string()).map_err(|e| io_err(format!("cannot write {}", path.display()), e))
+}
+
 /// Whether a link target looks like a TZip installation (so replacing or removing it is safe).
 fn is_ours(target: &Path, env: &Env) -> bool {
     target.starts_with(&env.data_dir)
+        || recorded(env).is_some_and(|r| r == target)
         || (target.file_name().is_some_and(|n| n == "tzip")
             && (!target.exists() || target.parent().is_some_and(|p| p.join("tzip-desktop").exists())))
 }
@@ -180,6 +199,9 @@ pub(super) fn install_in(env: &Env, cli: &Path, force: bool) -> Result<CliPathRe
         cli.to_path_buf()
     };
     changed |= ensure_link(env, &target, force)?;
+    if recorded(env).as_deref() != Some(&target) {
+        write_record(env, &target)?;
+    }
     if !env.path_has_bin_dir() {
         for profile in env.profile_targets() {
             changed |= write_profile(&profile, true)?;
@@ -206,10 +228,14 @@ pub(super) fn uninstall_in(env: &Env) -> Result<CliPathReport> {
             changed = true;
         }
     }
+    if changed {
+        let _ = fs::remove_file(record_path(env));
+    }
     let copy = env.data_dir.join("tzip");
     if copy.exists() {
         fs::remove_file(&copy).map_err(|e| io_err(format!("cannot remove {}", copy.display()), e))?;
         let _ = fs::remove_dir(&env.data_dir);
+        let _ = fs::remove_dir(record_path(env).parent().unwrap_or(&env.data_dir));
         changed = true;
     }
     for profile in env.profile_candidates() {
@@ -392,6 +418,21 @@ mod tests {
         fs::write(g.env.link(), "foreign").unwrap();
         assert_eq!(uninstall_in(&g.env).unwrap().outcome, CliPathOutcome::Unchanged);
         assert_eq!(read(&g.env.link()), "foreign");
+    }
+
+    #[test]
+    fn cli_only_install_without_the_desktop_app_is_still_ours() {
+        let f = fixture("cli-only", false, false);
+        fs::remove_file(f.cli.parent().unwrap().join("tzip-desktop")).unwrap();
+        install_in(&f.env, &f.cli, false).unwrap();
+        let other = f.t.0.join("other-dir");
+        fs::create_dir_all(&other).unwrap();
+        fs::write(other.join("tzip"), b"cli-v1").unwrap();
+        assert_eq!(install_in(&f.env, &other.join("tzip"), false).unwrap().outcome, CliPathOutcome::Registered, "moved CLI-only install");
+        assert_eq!(fs::read_link(f.env.link()).unwrap(), other.join("tzip"));
+        assert_eq!(uninstall_in(&f.env).unwrap().outcome, CliPathOutcome::Removed);
+        assert!(fs::symlink_metadata(f.env.link()).is_err());
+        assert!(!record_path(&f.env).exists());
     }
 
     #[test]

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Installs the tzip command-line program next to the app and puts the install folder on the machine PATH.
+     Referenced from tauri.conf.json (bundle.windows.wix.fragmentPaths / componentRefs).
+     Build the CLI first with: cargo build, release profile, package archive-cli. -->
+<?if $(sys.BUILDARCH)="x86"?>
+    <?define CliWin64 = "no" ?>
+<?else?>
+    <?define CliWin64 = "yes" ?>
+<?endif?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+    <Fragment>
+        <DirectoryRef Id="INSTALLDIR">
+            <Component Id="TzipCli" Guid="7DEBCD41-A906-4F5F-B952-760899D7E69B" Win64="$(var.CliWin64)">
+                <File Id="TzipCliExe" Source="$(sys.SOURCEFILEDIR)..\..\..\target\release\tzip.exe" KeyPath="yes" />
+                <Environment Id="TzipCliPath" Name="PATH" Value="[INSTALLDIR]" Permanent="no" Part="last" Action="set" System="yes" />
+            </Component>
+        </DirectoryRef>
+    </Fragment>
+</Wix>

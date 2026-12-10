@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["fedora:latest", "rockylinux:9"]
+        image: ["fedora:latest", "fedora:40"]
     steps:
       - name: Thêm kho theo hướng dẫn trong README và cài
         shell: bash

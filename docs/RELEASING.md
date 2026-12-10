@@ -54,4 +54,5 @@ APT dùng `apt-ftparchive` (một suite `stable`, component `main`, dùng chung 
 - **Version thấp hơn mong muốn** (commit sai chuẩn): chạy tay với `bump`/`version`, xem [CONTRIBUTING.md](../CONTRIBUTING.md).
 - **Thiếu `GPG_PRIVATE_KEY`**: job `pages` fail, release GitHub vẫn đã tạo; thêm secret rồi *Re-run failed jobs*.
 - **Tên gói deb/rpm khác `tzip`**: bước *Collect artifacts* fail có chủ đích; kiểm tra `productName` trong `tauri.conf.json`.
+- **Kiểm tra cài đặt từ kho thật**: workflow `Verify package repository` (chạy tự động sau mỗi Release hoặc chạy tay) cài `tzip` từ kho đã công bố trong Ubuntu 22.04/24.04, Debian 12 (amd64 + arm64) và Fedora. RHEL/Rocky 9 không được hỗ trợ vì thiếu `webkit2gtk4.1`.
 - **Thử cục bộ**: `scripts/next-version.sh` chạy được trên bất kỳ bản clone nào (in kết quả ra stdout); `scripts/check-commit-message.sh "<msg>"` kiểm tra thông điệp.

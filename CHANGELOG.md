@@ -13,6 +13,8 @@
 
 - Lệnh `tzip` tự có sau khi cài (Windows, macOS, AppImage): bộ cài NSIS/MSI, dmg và AppImage đóng gói kèm `tzip` và đăng ký cho người dùng hiện tại (Windows: thêm vào `PATH`; macOS/AppImage: `~/.local/bin/tzip` + khối `PATH` trong profile shell), module `archive-shell::cli_path`; lệnh mới `tzip path install|uninstall|status`, cờ `tzip-desktop --cli-register|--cli-unregister`, bản release tự sửa đăng ký mỗi lần mở; gỡ cài đặt NSIS/MSI xóa mục `PATH`. Workflow Release cài thử từng bộ cài và chạy `tzip --version` trong terminal mới (`scripts/smoke-install-*`) và `codesign` ad-hoc `tzip` sau `lipo` trên macOS.
 
+- Archive nhiều phần (multi-volume): tạo, mở, liệt kê, kiểm tra và giải nén từ phần bất kỳ cho hai chuẩn: chia thô `.001`, `.002`… (7-Zip/WinRAR; mọi định dạng) và ZIP nhiều đĩa `.z01`… `.zip` theo APPNOTE 8.5 (WinZip; chỉ ZIP). `archive-core`: `CreateOptions.volume_size/volume_style`, `CreateReport.volumes`, `ArchiveListing.volume_count`, `ErrorKind::MissingVolume`; CLI: `create --volume-size/--volume-style`; giao diện: mục **Chia thành nhiều phần** trong hộp thoại tạo archive. Đã kiểm thử chéo với 7-Zip và WinRAR (`scripts/interop-volumes.ps1`); chưa thử với tệp do WinZip/Info-ZIP tạo.
+
 ### Xác minh trên GitHub Actions
 
 - CI (`cargo fmt`, `clippy -D warnings`, `cargo test --workspace`, kiểm tra giao diện) đạt trên Ubuntu, Windows và macOS, kể cả các test phụ thuộc Unix trước đây chưa chạy được.

@@ -54,3 +54,31 @@ export function crcHex(crc: number | null): string {
 export function octal(mode: number | null): string {
   return mode === null ? "" : (mode & 0o7777).toString(8).padStart(4, "0");
 }
+
+export const MIN_VOLUME_BYTES = 64 * 1024;
+
+export type SizeUnit = "KiB" | "MiB" | "GiB";
+
+const UNIT_BYTES: Record<SizeUnit, number> = { KiB: 1024, MiB: 1024 ** 2, GiB: 1024 ** 3 };
+
+export interface VolumePreset {
+  id: string;
+  bytes: number;
+  label: string;
+}
+
+export const VOLUME_PRESETS: VolumePreset[] = [
+  { id: "floppy", bytes: 1440 * 1024, label: "1.44 MB (floppy)" },
+  { id: "mb100", bytes: 100 * 1024 ** 2, label: "100 MB" },
+  { id: "cd650", bytes: 650 * 1024 ** 2, label: "650 MB (CD)" },
+  { id: "cd700", bytes: 700 * 1024 ** 2, label: "700 MB (CD)" },
+  { id: "dvd", bytes: 4480 * 1024 ** 2, label: "4480 MB (DVD)" },
+  { id: "fat32", bytes: 4 * 1024 ** 3 - 1, label: "4 GB - 1 B (FAT32)" },
+];
+
+export function volumeBytes(value: string, unit: SizeUnit): number | null {
+  const n = Number(value.trim().replace(",", "."));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const bytes = Math.floor(n * UNIT_BYTES[unit]);
+  return bytes >= MIN_VOLUME_BYTES && bytes <= Number.MAX_SAFE_INTEGER ? bytes : null;
+}

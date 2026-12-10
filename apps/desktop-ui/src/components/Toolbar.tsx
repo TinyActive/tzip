@@ -20,10 +20,17 @@ interface Props {
 
 export function Toolbar(p: Props) {
   const t = useT();
-  const btn = (icon: IconName, label: string, onClick: () => void, disabled: boolean, shortcut?: string, primary = false) => (
-    <button type="button" className={`tool-btn${primary ? " primary" : ""}`} onClick={onClick} disabled={disabled} title={shortcut ? `${label} (${shortcut})` : label}>
+  const btn = (icon: IconName, label: string, onClick: () => void, disabled: boolean, shortcut?: string, primary = false, secondary = false) => (
+    <button
+      type="button"
+      className={`tool-btn${primary ? " primary" : ""}${secondary ? " secondary" : ""}`}
+      onClick={onClick}
+      disabled={disabled}
+      title={shortcut ? `${label} (${shortcut})` : label}
+      aria-label={label}
+    >
       <Icon name={icon} />
-      <span>{label}</span>
+      <span className="lbl">{label}</span>
     </button>
   );
   return (
@@ -40,8 +47,8 @@ export function Toolbar(p: Props) {
       {btn("extract", t("toolbar_extract"), p.onExtract, p.busy || !p.hasArchive, "Ctrl+E")}
       {btn("check", t("toolbar_test"), p.onTest, p.busy || !p.hasArchive, "Ctrl+T")}
       <span className="grow" />
-      {btn("link", t("toolbar_assoc"), p.onAssoc, false)}
-      {btn("menu", t("toolbar_shell"), p.onShell, false)}
+      {btn("link", t("toolbar_assoc"), p.onAssoc, false, undefined, false, true)}
+      {btn("menu", t("toolbar_shell"), p.onShell, false, undefined, false, true)}
       <label className="lang">
         <span className="sr-only">{t("toolbar_language")}</span>
         <select value={p.lang} onChange={(e) => p.onLang(e.target.value as Lang)} aria-label={t("toolbar_language")}>

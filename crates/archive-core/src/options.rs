@@ -150,6 +150,28 @@ impl SafetyLimits {
     }
 }
 
+/// How the parts of a multi-volume archive are named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VolumeStyle {
+    /// `name.ext.001`, `name.ext.002`, ... (7-Zip, WinRAR split, HJSplit); works for every format.
+    #[default]
+    Numbered,
+    /// `name.z01`, `name.z02`, ..., `name.zip` (WinZip / APPNOTE 8.5 spanned ZIP); ZIP only.
+    ZipSpan,
+}
+
+impl std::str::FromStr for VolumeStyle {
+    type Err = ArchiveError;
+    fn from_str(s: &str) -> Result<Self> {
+        match s.to_lowercase().as_str() {
+            "numbered" | "001" | "split" => Ok(Self::Numbered),
+            "zip" | "zip_span" | "zip-span" | "z01" => Ok(Self::ZipSpan),
+            _ => Err(ArchiveError::InvalidInput(format!("unknown volume style '{s}' (expected numbered or zip)"))),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CreateOptions {
@@ -170,6 +192,9 @@ pub struct CreateOptions {
     /// Re-read the finished archive and check it before it replaces the destination.
     /// `None` uses the format default: on for TZIP, off for the other formats.
     pub verify: Option<bool>,
+    /// Split the archive into volumes of at most this many bytes (`None` writes a single file).
+    pub volume_size: Option<u64>,
+    pub volume_style: VolumeStyle,
 }
 
 impl Default for CreateOptions {
@@ -186,6 +211,8 @@ impl Default for CreateOptions {
             threads: 0,
             block_size: 0,
             verify: None,
+            volume_size: None,
+            volume_style: VolumeStyle::Numbered,
         }
     }
 }

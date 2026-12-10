@@ -27,12 +27,17 @@ pub struct ArchiveListing {
     pub total_compressed_size: Option<u64>,
     pub unsafe_entry_count: u64,
     pub encrypted: bool,
+    /// Number of files the archive is stored in (1 unless it is a multi-volume archive).
+    pub volume_count: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CreateReport {
     pub format: ArchiveFormat,
+    /// The archive file; for a multi-volume archive its first volume.
     pub output: PathBuf,
+    /// Every file written (a single entry unless the archive was split into volumes).
+    pub volumes: Vec<PathBuf>,
     pub files: u64,
     pub directories: u64,
     pub bytes_in: u64,

@@ -1,7 +1,7 @@
 use crate::control::Control;
 use crate::error::{ArchiveError, Result};
 use crate::fsutil::{absolute, display_name, file_mode, is_link_like, same_path};
-use crate::options::UnreadablePolicy;
+use crate::options::{UnreadablePolicy, VolumeStyle};
 use crate::report::SkippedItem;
 use std::collections::HashSet;
 use std::fs;
@@ -35,6 +35,7 @@ struct Scanner<'a> {
     scan: SourceScan,
     names: HashSet<String>,
     exclude: &'a Path,
+    volumes: Option<VolumeStyle>,
     policy: UnreadablePolicy,
     ctl: &'a Control,
 }
@@ -64,7 +65,7 @@ impl Scanner<'_> {
 
     fn add_path(&mut self, path: &Path, name: String, top_level: bool, include_dir_entry: bool) -> Result<()> {
         self.ctl.check_cancelled()?;
-        if same_path(path, self.exclude) {
+        if same_path(path, self.exclude) || self.volumes.is_some_and(|s| crate::volume::is_part_of_output(path, self.exclude, s)) {
             return Ok(());
         }
         let meta = match fs::symlink_metadata(path) {
@@ -118,10 +119,11 @@ pub(crate) fn scan_sources(
     sources: &[PathBuf],
     include_root_dir: bool,
     exclude: &Path,
+    volumes: Option<VolumeStyle>,
     policy: UnreadablePolicy,
     ctl: &Control,
 ) -> Result<SourceScan> {
-    let mut sc = Scanner { scan: SourceScan::default(), names: HashSet::new(), exclude, policy, ctl };
+    let mut sc = Scanner { scan: SourceScan::default(), names: HashSet::new(), exclude, volumes, policy, ctl };
     for src in sources {
         let meta = fs::symlink_metadata(src).map_err(|e| ArchiveError::io(format!("cannot read {}", src.display()), e))?;
         let abs = absolute(src);

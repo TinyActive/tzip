@@ -100,7 +100,12 @@ pub fn create_archive(opts: &CreateOptions, ctl: &Control) -> Result<CreateRepor
     if opts.level == CompressionLevel::Store && !fmt.capabilities().store_level {
         return Err(ArchiveError::Unsupported(format!("the 'store' level is not available for {fmt}")));
     }
-    if let Ok(m) = fs::symlink_metadata(&opts.output) {
+    if let Some(size) = opts.volume_size {
+        crate::volume::validate(fmt, opts.volume_style, size)?;
+        if let Some(existing) = crate::volume::first_existing(&opts.output, opts.volume_style).filter(|_| !opts.overwrite) {
+            return Err(ArchiveError::OutputExists(existing));
+        }
+    } else if let Ok(m) = fs::symlink_metadata(&opts.output) {
         if !opts.overwrite && !m.is_dir() {
             return Err(ArchiveError::OutputExists(opts.output.clone()));
         }
@@ -108,11 +113,18 @@ pub fn create_archive(opts: &CreateOptions, ctl: &Control) -> Result<CreateRepor
 
     let mut tracker = Tracker::new(ctl, Operation::Create);
     tracker.emit(Phase::Scanning, true);
-    let scan = scan_sources(&opts.sources, opts.include_root_dir, &opts.output, opts.on_unreadable, ctl)?;
+    let scan = scan_sources(
+        &opts.sources,
+        opts.include_root_dir,
+        &opts.output,
+        opts.volume_size.map(|_| opts.volume_style),
+        opts.on_unreadable,
+        ctl,
+    )?;
     let mut tracker = tracker.with_totals(Some(scan.items.len() as u64), Some(scan.total_bytes));
     tracker.start();
 
-    let temp = prepare_output(&opts.output, opts.overwrite)?;
+    let temp = prepare_output(&opts.output, opts.overwrite || opts.volume_size.is_some())?;
     let file = temp.as_file().try_clone().map_err(|e| ArchiveError::io("cannot open temporary file", e))?;
     let writer = BufWriter::with_capacity(256 * 1024, file);
     let mut skipped = scan.skipped;
@@ -140,12 +152,23 @@ pub fn create_archive(opts: &CreateOptions, ctl: &Control) -> Result<CreateRepor
     if verified {
         verify_output(temp.path(), password.as_deref(), opts.threads, ctl)?;
     }
-    commit_output(temp, &opts.output, opts.overwrite)?;
+    let (volumes, out_len) = match opts.volume_size {
+        Some(size) => {
+            let volumes = crate::volume::commit_volumes(temp, &opts.output, size, opts.volume_style, opts.overwrite, ctl)?;
+            let total = volumes.iter().map(|p| fs::metadata(p).map(|m| m.len()).unwrap_or(0)).sum();
+            (volumes, total)
+        }
+        None => {
+            commit_output(temp, &opts.output, opts.overwrite)?;
+            (vec![opts.output.clone()], out_len)
+        }
+    };
     let bytes_in = tracker.bytes_done;
     tracker.finish();
     Ok(CreateReport {
         format: fmt,
-        output: opts.output.clone(),
+        output: volumes[0].clone(),
+        volumes,
         files,
         directories: dirs,
         bytes_in,

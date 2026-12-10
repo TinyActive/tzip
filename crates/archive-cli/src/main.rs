@@ -71,6 +71,12 @@ enum Cmd {
         /// Skip the check of the new archive
         #[arg(long)]
         no_verify: bool,
+        /// Split the archive into volumes of at most this size, e.g. 100M, 700M or 4G (name.ext.001, name.ext.002, ...)
+        #[arg(short = 'v', long, value_name = "SIZE")]
+        volume_size: Option<String>,
+        /// Volume naming: numbered (.001, .002 as 7-Zip and WinRAR split) or zip (.z01, .z02, ... .zip as WinZip; ZIP only)
+        #[arg(long, value_name = "STYLE", default_value = "numbered")]
+        volume_style: VolumeStyle,
         #[command(flatten)]
         pw: PasswordArgs,
         #[arg(required = true)]
@@ -406,6 +412,8 @@ fn run(cli: Cli, cancel: CancellationToken) -> Result<u8> {
             block_size,
             verify,
             no_verify,
+            volume_size,
+            volume_style,
             pw,
             sources,
         } => {
@@ -434,11 +442,14 @@ fn run(cli: Cli, cancel: CancellationToken) -> Result<u8> {
                 } else {
                     None
                 },
+                volume_size: volume_size.map(|s| ui::parse_size(&s)).transpose().map_err(bad)?,
+                volume_style,
             };
             let rep = create_archive(&opts, &ctx.control())?;
             ctx.json(&rep);
+            let parts = if rep.volumes.len() > 1 { format!(" in {} volumes", rep.volumes.len()) } else { String::new() };
             ctx.say(format!(
-                "Created {} ({}): {} files, {} folders, {} -> {}",
+                "Created {} ({}){parts}: {} files, {} folders, {} -> {}",
                 rep.output.display(),
                 rep.format,
                 rep.files,
@@ -654,6 +665,8 @@ fn run(cli: Cli, cancel: CancellationToken) -> Result<u8> {
                         }
                     );
                 }
+                println!("\nVolumes: every format can be split with create --volume-size (name.ext.001, .002, ...); zip also supports --volume-style zip (.z01, ... .zip).");
+                println!("Any volume can be given to list, test and extract.");
             }
             Ok(0)
         }

@@ -484,7 +484,7 @@ impl<'a> Engine<'a> {
     fn run_zip(&mut self, path: &Path) -> Result<()> {
         use zip::read::ZipReadOptions;
         let zerr = |e| ArchiveError::from_zip(e, "cannot read ZIP archive");
-        let file = File::open(path).map_err(|e| ArchiveError::io(format!("cannot open {}", path.display()), e))?;
+        let file = crate::volume::open_input(path)?;
         let mut archive = zip::ZipArchive::new(BufReader::with_capacity(64 * 1024, file)).map_err(zerr)?;
         let n = archive.len();
         if n as u64 > self.lim.limits.max_entries {
@@ -570,8 +570,8 @@ impl<'a> Engine<'a> {
 
     fn run_tar(&mut self, path: &Path, codec: Codec) -> Result<()> {
         self.corrupt_is_fatal = true;
-        let file = File::open(path).map_err(|e| ArchiveError::io(format!("cannot open {}", path.display()), e))?;
-        let total = file.metadata().map(|m| m.len()).unwrap_or(0);
+        let file = crate::volume::open_input(path)?;
+        let total = file.len();
         let (counting, pos) = CountingReader::new(BufReader::with_capacity(64 * 1024, file));
         self.tracker.set_input(InputProgress { pos: pos.clone(), total });
         self.lim.input = Some(pos);
@@ -604,8 +604,8 @@ impl<'a> Engine<'a> {
 
     fn run_stream(&mut self, path: &Path, codec: Codec) -> Result<()> {
         self.corrupt_is_fatal = true;
-        let file = File::open(path).map_err(|e| ArchiveError::io(format!("cannot open {}", path.display()), e))?;
-        let total = file.metadata().map(|m| m.len()).unwrap_or(0);
+        let file = crate::volume::open_input(path)?;
+        let total = file.len();
         let (counting, pos) = CountingReader::new(file);
         self.tracker.set_input(InputProgress { pos: pos.clone(), total });
         self.lim.input = Some(pos);

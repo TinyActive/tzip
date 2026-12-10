@@ -1,5 +1,7 @@
 //! Archive engine: create, list, test and safely extract archives.
 //!
+//! Archives can also be split into volumes (.001, .002, ... or the spanned-ZIP .z01, ... layout).
+//!
 //! Supported: ZIP (Store/Deflate, optional AES-256), TZIP (parallel zstd blocks, optional encryption), TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.ZST
 //! and the single-file stream formats GZ, BZ2, XZ and ZST.
 
@@ -17,6 +19,7 @@ pub mod safe_path;
 mod sources;
 mod stream;
 mod tzip;
+mod volume;
 
 use engine::{Engine, ExtractState, Mode};
 use std::path::{Path, PathBuf};
@@ -27,7 +30,7 @@ pub use create::create_archive;
 pub use entry::{ArchiveEntry, EntryKind};
 pub use error::{ArchiveError, ErrorInfo, ErrorKind, Result};
 pub use format::{detect_format, ArchiveFormat, Codec, FormatCapabilities};
-pub use options::{CompressionLevel, CreateOptions, ExtractOptions, OverwritePolicy, SafetyLimits, Secret, UnreadablePolicy};
+pub use options::{CompressionLevel, CreateOptions, ExtractOptions, OverwritePolicy, SafetyLimits, Secret, UnreadablePolicy, VolumeStyle};
 pub use report::{ArchiveListing, CreateReport, ExtractReport, FailedItem, SkippedItem, StreamReport, TestReport};
 pub use stream::{compress_file, decompress_file, default_compress_output, default_decompress_output};
 
@@ -38,7 +41,7 @@ pub fn list_archive(path: &Path, password: Option<&Secret>, limits: &SafetyLimit
     let format = detect_format(path)?;
     let strict = cfg!(windows);
     let out = Engine::new(ctl, Operation::List, Mode::List, limits, strict, &[]).with_password(password.cloned()).run(path, format)?;
-    let archive_size = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    let (volumes, archive_size) = volume::volume_info(path)?;
     let mut listing = ArchiveListing {
         format,
         archive_size,
@@ -48,6 +51,7 @@ pub fn list_archive(path: &Path, password: Option<&Secret>, limits: &SafetyLimit
         total_compressed_size: None,
         unsafe_entry_count: 0,
         encrypted: false,
+        volume_count: volumes.len() as u32,
         entries: out.entries,
     };
     let mut compressed = Some(0u64);
@@ -132,6 +136,7 @@ pub fn extract_archive(path: &Path, opts: &ExtractOptions, ctl: &Control) -> Res
 
 /// The folder an archive extracts to by default: next to the archive, named like it without the extension.
 pub fn default_extract_dir(archive: &Path) -> PathBuf {
+    let archive = &volume::logical_path(archive);
     let name = archive.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let stem = ArchiveFormat::from_path_extension(archive)
         .and_then(|f| f.strip_extension(&name))

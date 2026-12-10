@@ -256,3 +256,47 @@ fn path_install_and_uninstall_in_a_private_home() {
         other => assert_eq!(other, "skipped_system_package", "{installed}"),
     }
 }
+
+#[test]
+fn volumes_can_be_created_listed_tested_and_extracted() {
+    let tmp = tempfile::tempdir().unwrap();
+    let r = tmp.path();
+    setup(r);
+    let mut x = 0x9E37_79B9_7F4A_7C15u64;
+    let noise: Vec<u8> = (0..300_000)
+        .map(|_| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 24) as u8
+        })
+        .collect();
+    fs::write(r.join("data/noise.bin"), noise).unwrap();
+    for (args, first, middle) in [
+        (vec!["create", "-o", "v.tar.gz", "-v", "100K", "data"], "v.tar.gz.001", "v.tar.gz.002"),
+        (vec!["create", "-o", "v.zip", "--volume-size", "100K", "--volume-style", "zip", "data"], "v.z01", "v.z02"),
+    ] {
+        let out = ok(&args, r);
+        assert!(out.contains("volumes"), "{out}");
+        assert!(r.join(first).is_file() && r.join(middle).is_file());
+        assert!(ok(&["list", middle], r).contains("data/docs/a.txt"));
+        assert!(ok(&["test", first], r).contains("OK"));
+        let dest = format!("out-{first}");
+        ok(&["extract", middle, "--output", &dest], r);
+        assert_eq!(fs::read_to_string(r.join(&dest).join("data/docs/a.txt")).unwrap(), "alpha");
+        assert_eq!(fs::read(r.join(&dest).join("data/noise.bin")).unwrap().len(), 300_000);
+    }
+    let json = ok(&["--json", "create", "-o", "j.tar", "-v", "100K", "data"], r);
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert!(v["volumes"].as_array().unwrap().len() > 1);
+
+    let bad = run(&["create", "-o", "bad.zip", "-v", "10", "data"], r);
+    assert_eq!(bad.status.code(), Some(1));
+    let bad = run(&["create", "-o", "bad.tzip", "-v", "100K", "--volume-style", "zip", "data"], r);
+    assert_eq!(bad.status.code(), Some(1));
+
+    fs::remove_file(r.join("v.tar.gz.002")).unwrap();
+    let missing = run(&["list", "v.tar.gz.001"], r);
+    assert_eq!(missing.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&missing.stderr).contains("v.tar.gz.002"));
+}

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { pickSavePath, suggestOutput } from "../api";
-import { swapExtension } from "../format";
+import { swapExtension, VOLUME_PRESETS, volumeBytes, type SizeUnit } from "../format";
 import { useT } from "../i18n";
-import type { CreateRequest, FormatId, FormatInfo, Level, PathInfo } from "../types";
+import type { CreateRequest, FormatId, FormatInfo, Level, PathInfo, VolumeStyle } from "../types";
 import { Modal } from "./Modal";
 
 interface Props {
@@ -23,6 +23,10 @@ export function CreateDialog({ sources, formats, onClose, onStart }: Props) {
   const [password2, setPassword2] = useState("");
   const [threads, setThreads] = useState("");
   const [verify, setVerify] = useState(true);
+  const [volume, setVolume] = useState("none");
+  const [volumeValue, setVolumeValue] = useState("100");
+  const [volumeUnit, setVolumeUnit] = useState<SizeUnit>("MiB");
+  const [volumeStyle, setVolumeStyle] = useState<VolumeStyle>("numbered");
   const edited = useRef(false);
   const prevFormat = useRef<FormatId>("tzip");
 
@@ -54,7 +58,10 @@ export function CreateDialog({ sources, formats, onClose, onStart }: Props) {
   }, [info]);
 
   const mismatch = !!info?.password && password !== password2;
-  const canStart = output.trim() !== "" && !mismatch && !!info && (info.multiple_files || singleOk);
+  const splitting = !!info?.multiple_files && volume !== "none";
+  const volumeSize = !splitting ? null : volume === "custom" ? volumeBytes(volumeValue, volumeUnit) : (VOLUME_PRESETS.find((p) => p.id === volume)?.bytes ?? null);
+  const volumeInvalid = splitting && volumeSize === null;
+  const canStart = output.trim() !== "" && !mismatch && !volumeInvalid && !!info && (info.multiple_files || singleOk);
 
   const browse = async () => {
     const p = await pickSavePath(output, info?.extension ?? "zip");
@@ -76,6 +83,8 @@ export function CreateDialog({ sources, formats, onClose, onStart }: Props) {
       password: info?.password && password ? password : null,
       threads: info?.parallel && /^\d+$/.test(threads.trim()) ? Math.min(64, Number(threads.trim())) : 0,
       verify: info?.multiple_files ? verify : false,
+      volume_size: volumeSize,
+      volume_style: volumeSize !== null && format === "zip" ? volumeStyle : "numbered",
     });
   };
 
@@ -192,6 +201,44 @@ export function CreateDialog({ sources, formats, onClose, onStart }: Props) {
           </label>
         )}
 
+        {info?.multiple_files && (
+          <div className="field">
+            <label htmlFor="create-volume">{t("opt_volume")}</label>
+            <select id="create-volume" value={volume} onChange={(e) => setVolume(e.target.value)}>
+              <option value="none">{t("volume_none")}</option>
+              {VOLUME_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+              <option value="custom">{t("volume_custom")}</option>
+            </select>
+            {volume === "custom" && (
+              <div className="row stretch">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={t("volume_size_label")}
+                  value={volumeValue}
+                  onChange={(e) => setVolumeValue(e.target.value)}
+                />
+                <select aria-label={t("volume_size_label")} value={volumeUnit} onChange={(e) => setVolumeUnit(e.target.value as SizeUnit)}>
+                  <option value="KiB">KiB</option>
+                  <option value="MiB">MiB</option>
+                  <option value="GiB">GiB</option>
+                </select>
+              </div>
+            )}
+            {volumeInvalid && <small className="error-text">{t("volume_size_invalid")}</small>}
+            {splitting && format === "zip" && (
+              <select aria-label={t("volume_style")} value={volumeStyle} onChange={(e) => setVolumeStyle(e.target.value as VolumeStyle)}>
+                <option value="numbered">{t("volume_style_numbered")}</option>
+                <option value="zip_span">{t("volume_style_zip")}</option>
+              </select>
+            )}
+            <small className="muted">{t("opt_volume_hint")}</small>
+          </div>
+        )}
         {info?.password && (
           <>
             <label className="field">

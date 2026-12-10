@@ -51,7 +51,7 @@ export async function pickArchive(): Promise<string | null> {
     multiple: false,
     directory: false,
     filters: [
-      { name: "Archives", extensions: ["zip", "tzip", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "tzst"] },
+      { name: "Archives", extensions: ["zip", "tzip", "tar", "gz", "tgz", "bz2", "tbz2", "xz", "txz", "zst", "tzst", "001", "z01"] },
       { name: "*", extensions: ["*"] },
     ],
   });

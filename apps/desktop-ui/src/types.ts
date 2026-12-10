@@ -1,4 +1,5 @@
 export type FormatId = "zip" | "tzip" | "tar" | "tar_gz" | "tar_bz2" | "tar_xz" | "tar_zst" | "gz" | "bz2" | "xz" | "zst";
+export type VolumeStyle = "numbered" | "zip_span";
 export type Level = "store" | "fast" | "normal" | "maximum";
 export type OverwritePolicy = "skip" | "overwrite" | "rename" | "ask";
 
@@ -14,7 +15,8 @@ export type ErrorKind =
   | "unsafe_path"
   | "limit_exceeded"
   | "invalid_input"
-  | "duplicate_entry";
+  | "duplicate_entry"
+  | "missing_volume";
 
 export interface ErrorInfo {
   kind: ErrorKind;
@@ -66,6 +68,7 @@ export interface ArchiveListing {
   total_compressed_size: number | null;
   unsafe_entry_count: number;
   encrypted: boolean;
+  volume_count: number;
 }
 
 export interface Progress {
@@ -96,6 +99,7 @@ export interface CreateReport {
   kind: "archive";
   format: FormatId;
   output: string;
+  volumes: string[];
   files: number;
   directories: number;
   bytes_in: number;
@@ -168,6 +172,8 @@ export interface CreateRequest {
   password: string | null;
   threads?: number;
   verify?: boolean;
+  volume_size?: number | null;
+  volume_style?: VolumeStyle;
 }
 
 export interface ExtractRequest {

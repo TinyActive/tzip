@@ -73,6 +73,7 @@ export function ResultDialog({ result, onClose, onReveal }: Props) {
           {t("result_ratio", { from: formatBytes(r.bytes_in), to: formatBytes(r.bytes_out) })} · {formatDuration(r.duration_secs)}
           {r.kind === "archive" && r.threads_used > 1 && <> · {t("result_threads", { n: r.threads_used })}</>}
           {r.kind === "archive" && r.verified && <> · {t("result_verified")}</>}
+          {r.kind === "archive" && r.volumes.length > 1 && <> · {t("result_volumes", { n: r.volumes.length })}</>}
         </p>
         {r.kind === "archive" && <SkippedList title={t("result_skipped", { n: r.skipped.length })} items={r.skipped} />}
         {r.kind === "archive" && r.warnings.length > 0 && (

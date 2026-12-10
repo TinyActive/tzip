@@ -19,6 +19,7 @@ pub enum ErrorKind {
     LimitExceeded,
     InvalidInput,
     DuplicateEntry,
+    MissingVolume,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -51,6 +52,8 @@ pub enum ArchiveError {
     InvalidInput(String),
     #[error("duplicate entry name in archive sources: {0}")]
     DuplicateEntry(String),
+    #[error("a volume of the archive is missing: {0}")]
+    MissingVolume(PathBuf),
 }
 
 impl ArchiveError {
@@ -75,6 +78,7 @@ impl ArchiveError {
             Self::LimitExceeded { .. } => ErrorKind::LimitExceeded,
             Self::InvalidInput(_) => ErrorKind::InvalidInput,
             Self::DuplicateEntry(_) => ErrorKind::DuplicateEntry,
+            Self::MissingVolume(_) => ErrorKind::MissingVolume,
         }
     }
 

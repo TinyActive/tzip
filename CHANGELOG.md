@@ -11,6 +11,12 @@
 
 - Liên kết tệp (nhấn đúp để mở, Windows): trình cài đặt NSIS đăng ký `.tzip`; hộp thoại **Mở bằng TZip** trong ứng dụng đặt/bỏ chương trình mặc định cho `.tzip`, `.zip`, `.tar`, `.gz`/`.tgz`, `.bz2`/`.tbz2`, `.xz`/`.txz`, `.zst`/`.tzst` chỉ trong HKCU, lưu và khôi phục chương trình cũ, đăng ký TZip ở trang Ứng dụng mặc định, và thanh nhắc một lần nếu `.tzip` chưa thuộc TZip. Trình gỡ cài đặt gỡ các liên kết này (`archive-shell::assoc`).
 
+### Xác minh trên GitHub Actions
+
+- CI (`cargo fmt`, `clippy -D warnings`, `cargo test --workspace`, kiểm tra giao diện) đạt trên Ubuntu, Windows và macOS, kể cả các test phụ thuộc Unix trước đây chưa chạy được.
+- Workflow Release đã build và phát hành `v0.1.0`: `.deb` (amd64, arm64), `.rpm` (x86_64, aarch64), AppImage, NSIS, MSI, bản portable Windows, `.dmg` universal và CLI cho Linux/macOS. Kho APT/RPM trên GitHub Pages có chữ ký GPG hợp lệ (`gpg --verify` cho `InRelease`, `Release.gpg`, `repomd.xml.asc`).
+- Chưa thử cài các gói trên máy thật (ngoài kiểm tra trong CI); bản Windows/macOS chưa ký mã.
+
 ### Số đo
 
 Một lần đo trên 255 MB tổng hợp (4 luồng logic): `.tzip` Normal 2,30 s (1 luồng) → 1,31 s (4 luồng, gồm kiểm tra sau ghi); `.tar.zst` 2,29 s; `.zip` 5,87 s. Chi tiết và điều kiện đo trong `docs/TZIP.md`.

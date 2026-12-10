@@ -36,7 +36,13 @@ for rpm in "$bundle"/rpm/*.rpm; do
   desc="$(rpm -qp --qf '%{DESCRIPTION}' "$rpm")"
   tmp="$(mktemp -d)"
   mkdir -p "$tmp/root" "$tmp/top"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-  (cd "$tmp/root" && rpm2cpio "$rpm" | cpio -idm --quiet)
+  # rpm2cpio của gói do Tauri tạo có thể báo "unexpected end of file" (thiếu phần đuôi gzip) dù dữ liệu đầy đủ,
+  # nên bỏ qua mã thoát của nó và kiểm tra từng tệp sau khi giải nén.
+  rpm2cpio "$rpm" > "$tmp/payload.cpio" || echo "cảnh báo: rpm2cpio báo lỗi, kiểm tra nội dung sau khi giải nén" >&2
+  (cd "$tmp/root" && cpio -idm --quiet < "$tmp/payload.cpio")
+  while IFS= read -r p; do
+    [[ -e "$tmp/root$p" || -L "$tmp/root$p" ]] || { echo "thiếu $p sau khi giải nén gói rpm" >&2; exit 1; }
+  done < <(rpm -qpl "$rpm")
   {
     echo "Name: $want"
     echo "Version: $ver"
@@ -54,7 +60,9 @@ for rpm in "$bundle"/rpm/*.rpm; do
     echo
     echo "%files"
     echo "%defattr(-,root,root,-)"
-    rpm -qpl "$rpm" | sed 's/^/"/; s/$/"/'
+    while IFS= read -r p; do
+      if [[ -d "$tmp/root$p" && ! -L "$tmp/root$p" ]]; then echo "%dir \"$p\""; else echo "\"$p\""; fi
+    done < <(rpm -qpl "$rpm")
   } > "$tmp/top/SPECS/$want.spec"
   rm -f "$rpm"
   rpmbuild -bb --quiet --target "$arch" \

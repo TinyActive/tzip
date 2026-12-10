@@ -8,9 +8,12 @@
 //! * Linux: Dolphin service menus, Nemo actions and Nautilus scripts under `$XDG_DATA_HOME`.
 //! * macOS: not supported yet.
 //!
+//! The `cli_path` functions put the `tzip` command on the user's `PATH` after installation (Windows, macOS, Linux AppImage).
+//!
 //! The ssoc functions make TZip the default program for archive extensions (double-click to open); Windows only.
 
 mod assoc;
+mod cli_path;
 #[cfg_attr(windows, allow(dead_code))]
 mod linux;
 #[cfg(windows)]
@@ -18,6 +21,9 @@ mod windows;
 
 pub use assoc::{
     assoc_apply, assoc_remove, assoc_remove_all, assoc_status, open_default_apps_settings, AssocEntry, AssocInfo, AssocOutcome, AssocState,
+};
+pub use cli_path::{
+    bundled_cli, cli_path_ensure, cli_path_install, cli_path_status, cli_path_uninstall, CliPathOutcome, CliPathReport, CliPathStatus,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -27,6 +33,9 @@ use std::path::{Path, PathBuf};
 pub enum ShellError {
     #[error("{0}")]
     Unsupported(String),
+    /// Something that TZip did not create is in the way.
+    #[error("{0}")]
+    Conflict(String),
     #[error("{context}: {source}")]
     Io {
         context: String,

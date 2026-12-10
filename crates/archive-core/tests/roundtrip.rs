@@ -331,7 +331,7 @@ fn cancel_during_create_keeps_existing_output_and_leaves_no_temp_files() {
         let token = CancellationToken::new();
         let t2 = token.clone();
         let c = ctl().with_cancel(token).with_progress(move |p| {
-            if p.bytes_done > 100_000 {
+            if p.current.is_some() {
                 t2.cancel();
             }
         });
@@ -356,7 +356,7 @@ fn cancel_during_extract_removes_partial_file() {
     let token = CancellationToken::new();
     let t2 = token.clone();
     let c = ctl().with_cancel(token).with_progress(move |p| {
-        if p.bytes_done > 1_000_000 {
+        if p.current.is_some() {
             t2.cancel();
         }
     });

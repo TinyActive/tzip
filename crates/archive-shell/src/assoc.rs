@@ -12,6 +12,7 @@ use crate::{Result, ShellError, ARCHIVE_EXTENSIONS};
 use serde::Serialize;
 use std::path::Path;
 
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const PROG_ID: &str = "TZip.Archive";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

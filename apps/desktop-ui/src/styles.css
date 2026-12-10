@@ -108,12 +108,25 @@ summary:focus-visible {
   border-bottom: 1px solid var(--border);
 }
 
-.brand {
-  display: block;
-  width: 30px;
-  height: 30px;
-  margin: 0 4px 0 2px;
+/* The wide logo is black on transparent, so it always sits on a white plate to stay readable in the dark theme. */
+.brand,
+.dropzone .logo {
+  display: inline-flex;
+  background: #fff;
+  border: 1px solid var(--border);
   user-select: none;
+}
+
+.brand {
+  padding: 4px 9px;
+  margin: 0 4px 0 2px;
+  border-radius: 8px;
+}
+
+.brand img {
+  display: block;
+  width: 60px;
+  height: 28px;
 }
 
 .tool-btn,
@@ -255,9 +268,16 @@ input:disabled {
 }
 
 .dropzone .logo {
-  width: 96px;
-  height: 96px;
-  user-select: none;
+  padding: 14px 24px;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 12%);
+}
+
+.dropzone .logo img {
+  display: block;
+  width: 220px;
+  height: 102px;
 }
 
 .dropzone h2 {

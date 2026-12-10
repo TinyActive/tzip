@@ -489,7 +489,9 @@ export default function App() {
           ) : (
             <div className="empty">
               <div className="dropzone">
-                <img className="logo" src="/logo.png" alt="TZip" width={96} height={96} draggable={false} />
+                <span className="logo">
+                  <img src="/logo-wide.png" alt="TZip" width={220} height={102} draggable={false} />
+                </span>
                 <h2>{t("no_archive_title")}</h2>
                 <p>{t("no_archive_hint")}</p>
                 <button type="button" className="btn primary" onClick={() => void chooseArchive()}>

@@ -130,6 +130,7 @@ dependencies = [
  "rpassword",
  "serde",
  "serde_json",
+ "tauri-winres",
  "tempfile",
 ]
 

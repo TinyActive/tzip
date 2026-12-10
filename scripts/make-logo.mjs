@@ -1,17 +1,20 @@
-// Turns logo/Logo_v.png (black outer background) into transparent PNGs used by the app, with no external dependencies.
+// Builds every logo-derived asset from the two source images in logo/, with no external dependencies.
+//   logo/Logo_v.png  square mark (black outer background)  -> application / file-type / Explorer-menu icons
+//   logo/Logo.png    wide logo (white outer background)    -> in-app logo, README banner, installer images
 // Usage: node scripts/make-logo.mjs
-// Outputs: logo/Logo_v_transparent.png, crates/archive-desktop/app-icon.png (1024), apps/desktop-ui/public/{logo,favicon}.png
-// Afterwards run `tauri icon app-icon.png` inside crates/archive-desktop to regenerate crates/archive-desktop/icons.
+// Outputs:
+//   crates/archive-desktop/app-icon.png, crates/archive-desktop/icons/*  (png, ico, icns, Square*Logo, StoreLogo)
+//   crates/archive-desktop/windows/*.bmp                                  (NSIS header/sidebar, WiX banner/dialog)
+//   apps/desktop-ui/public/{logo-wide,logo,favicon}.png, logo/Logo_banner.png
 import { deflateSync, inflateSync } from "node:zlib";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const SRC = resolve(root, "logo/Logo_v.png");
-const DARK = 40; // luma below this is treated as outer background
-const ICON_SIZE = 1024;
-const ICON_MARGIN = 0.03;
+const P = (...p) => resolve(root, ...p);
+const ICONS = P("crates/archive-desktop/icons");
+const WINDOWS = P("crates/archive-desktop/windows");
 
 function crc32(buf) {
   let crc = 0xffffffff;
@@ -93,12 +96,17 @@ function encodePng({ w, h, px }) {
 
 const luma = (px, i) => (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000;
 
-function removeBackground({ w, h, px }) {
+// Makes the outer background (connected to the image border) transparent. The anti-aliased fringe is the
+// artwork colour over the background colour, so its alpha is recovered from its brightness.
+//   dark : black background, white artwork edge     light: white background, black artwork edge
+function removeBackground({ w, h, px }, mode) {
+  const dark = mode === "dark";
+  const isBg = (p) => (dark ? luma(px, p * 4) < 40 : luma(px, p * 4) > 235);
   const outside = new Uint8Array(w * h);
   const stack = [];
   const push = (x, y) => {
     const p = y * w + x;
-    if (!outside[p] && luma(px, p * 4) < DARK) { outside[p] = 1; stack.push(p); }
+    if (!outside[p] && isBg(p)) { outside[p] = 1; stack.push(p); }
   };
   for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
   for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
@@ -110,7 +118,6 @@ function removeBackground({ w, h, px }) {
     if (y > 0) push(x, y - 1);
     if (y < h - 1) push(x, y + 1);
   }
-  // Anti-aliased edge: the fringe is white over black, so alpha is its brightness and the colour is white.
   const band = new Uint8Array(w * h);
   let frontier = [];
   for (let p = 0; p < w * h; p++) if (outside[p]) frontier.push(p);
@@ -133,8 +140,9 @@ function removeBackground({ w, h, px }) {
     const i = p * 4;
     if (outside[p]) { out[i] = out[i + 1] = out[i + 2] = out[i + 3] = 0; continue; }
     if (!band[p]) continue;
-    const a = Math.min(1, luma(px, i) / 235);
-    out[i] = out[i + 1] = out[i + 2] = 255;
+    const l = luma(px, i);
+    const a = Math.min(1, (dark ? l : 255 - l) / 225);
+    out[i] = out[i + 1] = out[i + 2] = dark ? 255 : 0;
     out[i + 3] = Math.round(a * 255);
   }
   return { w, h, px: out };
@@ -145,7 +153,7 @@ function bbox({ w, h, px }) {
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++)
       if (px[(y * w + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  return { x0, y0, x1: x1 + 1, y1: y1 + 1 };
+  return { x0, y0, w: x1 + 1 - x0, h: y1 + 1 - y0 };
 }
 
 // Area-averaged resample of the rectangle (sx, sy, sw, sh) of `img` into a dw x dh image, using premultiplied alpha.
@@ -171,31 +179,183 @@ function resample(img, sx, sy, sw, sh, dw, dh) {
   return { w: dw, h: dh, px: out };
 }
 
-function write(path, img) {
+const crop = (img, bb) => ({ img, bb });
+const full = (img) => crop(img, { x0: 0, y0: 0, w: img.w, h: img.h });
+const scaled = ({ img, bb }, dw, dh) => resample(img, bb.x0, bb.y0, bb.w, bb.h, dw, dh);
+
+function blit(dst, src, ox, oy) {
+  for (let y = 0; y < src.h; y++) {
+    const dy = y + oy;
+    if (dy < 0 || dy >= dst.h) continue;
+    for (let x = 0; x < src.w; x++) {
+      const dx = x + ox;
+      if (dx < 0 || dx >= dst.w) continue;
+      const s = (y * src.w + x) * 4, d = (dy * dst.w + dx) * 4;
+      const a = src.px[s + 3] / 255;
+      for (let c = 0; c < 3; c++) dst.px[d + c] = Math.round(src.px[s + c] * a + dst.px[d + c] * (1 - a));
+      dst.px[d + 3] = 255;
+    }
+  }
+}
+
+const blank = (w, h, fill = [255, 255, 255, 0]) => {
+  const px = Buffer.alloc(w * h * 4);
+  for (let i = 0; i < w * h; i++) px.set(fill, i * 4);
+  return { w, h, px };
+};
+
+// Opaque white canvas with the artwork fitted into the box (bx, by, bw, bh) and centred (anchor "r" right-aligns).
+function onWhite(w, h, art, [bx, by, bw, bh], anchor = "c") {
+  const k = Math.min(bw / art.bb.w, bh / art.bb.h);
+  const dw = Math.round(art.bb.w * k), dh = Math.round(art.bb.h * k);
+  const canvas = blank(w, h, [255, 255, 255, 255]);
+  blit(canvas, scaled(art, dw, dh), bx + (anchor === "r" ? bw - dw : Math.round((bw - dw) / 2)), by + Math.round((bh - dh) / 2));
+  return canvas;
+}
+
+function bmp({ w, h, px }) {
+  const stride = Math.ceil((w * 3) / 4) * 4;
+  const data = Buffer.alloc(stride * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const s = (y * w + x) * 4, d = (h - 1 - y) * stride + x * 3;
+      data[d] = px[s + 2]; data[d + 1] = px[s + 1]; data[d + 2] = px[s];
+    }
+  const head = Buffer.alloc(54);
+  head.write("BM", 0);
+  head.writeUInt32LE(54 + data.length, 2);
+  head.writeUInt32LE(54, 10);
+  head.writeUInt32LE(40, 14);
+  head.writeInt32LE(w, 18);
+  head.writeInt32LE(h, 22);
+  head.writeUInt16LE(1, 26);
+  head.writeUInt16LE(24, 28);
+  head.writeUInt32LE(data.length, 34);
+  head.writeInt32LE(2835, 38);
+  head.writeInt32LE(2835, 42);
+  return Buffer.concat([head, data]);
+}
+
+// ICO: 256 px frame as PNG, smaller frames as classic 32-bit DIB (understood by every resource compiler).
+function dibFrame({ w, h, px }) {
+  const head = Buffer.alloc(40);
+  head.writeUInt32LE(40, 0);
+  head.writeInt32LE(w, 4);
+  head.writeInt32LE(h * 2, 8);
+  head.writeUInt16LE(1, 12);
+  head.writeUInt16LE(32, 14);
+  const bits = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const s = (y * w + x) * 4, d = ((h - 1 - y) * w + x) * 4;
+      bits[d] = px[s + 2]; bits[d + 1] = px[s + 1]; bits[d + 2] = px[s]; bits[d + 3] = px[s + 3];
+    }
+  const mask = Buffer.alloc(Math.ceil(w / 32) * 4 * h);
+  return Buffer.concat([head, bits, mask]);
+}
+
+function ico(frames) {
+  const head = Buffer.alloc(6 + 16 * frames.length);
+  head.writeUInt16LE(1, 2);
+  head.writeUInt16LE(frames.length, 4);
+  let offset = head.length;
+  const blobs = frames.map((f, i) => {
+    const data = f.w >= 256 ? encodePng(f) : dibFrame(f);
+    const o = 6 + 16 * i;
+    head[o] = f.w >= 256 ? 0 : f.w; head[o + 1] = f.h >= 256 ? 0 : f.h;
+    head.writeUInt16LE(1, o + 4);
+    head.writeUInt16LE(32, o + 6);
+    head.writeUInt32LE(data.length, o + 8);
+    head.writeUInt32LE(offset, o + 12);
+    offset += data.length;
+    return data;
+  });
+  return Buffer.concat([head, ...blobs]);
+}
+
+function icns(entries) {
+  const parts = entries.map(([type, img]) => {
+    const png = encodePng(img);
+    const head = Buffer.alloc(8);
+    head.write(type, 0, "latin1");
+    head.writeUInt32BE(png.length + 8, 4);
+    return Buffer.concat([head, png]);
+  });
+  const total = 8 + parts.reduce((n, p) => n + p.length, 0);
+  const head = Buffer.alloc(8);
+  head.write("icns", 0, "latin1");
+  head.writeUInt32BE(total, 4);
+  return Buffer.concat([head, ...parts]);
+}
+
+function roundedPlate(art, contentW, pad, radius) {
+  const ch = Math.round((contentW * art.bb.h) / art.bb.w);
+  const w = contentW + 2 * pad, h = ch + 2 * pad;
+  const canvas = blank(w, h, [255, 255, 255, 255]);
+  blit(canvas, scaled(art, contentW, ch), pad, pad);
+  const SS = 4;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let hit = 0;
+      for (let sy = 0; sy < SS; sy++)
+        for (let sx = 0; sx < SS; sx++) {
+          const fx = x + (sx + 0.5) / SS, fy = y + (sy + 0.5) / SS;
+          const cx = Math.min(Math.max(fx, radius), w - radius), cy = Math.min(Math.max(fy, radius), h - radius);
+          if ((fx - cx) ** 2 + (fy - cy) ** 2 <= radius * radius) hit++;
+        }
+      canvas.px[(y * w + x) * 4 + 3] = Math.round((hit / (SS * SS)) * 255);
+    }
+  return canvas;
+}
+
+function write(path, data) {
   mkdirSync(dirname(path), { recursive: true });
-  const png = encodePng(img);
-  writeFileSync(path, png);
-  console.log("wrote", path, `${img.w}x${img.h}`, png.length, "bytes");
+  const buf = Buffer.isBuffer(data) ? data : encodePng(data);
+  writeFileSync(path, buf);
+  console.log("wrote", path.replace(root, "").replace(/^[\\/]/, ""), buf.length, "bytes");
 }
 
-const transparent = removeBackground(decodePng(readFileSync(SRC)));
-const bb = bbox(transparent);
-const cw = bb.x1 - bb.x0, ch = bb.y1 - bb.y0;
-write(resolve(root, "logo/Logo_v_transparent.png"), resample(transparent, bb.x0, bb.y0, cw, ch, cw, ch));
+// ---- square mark: application, file-type and Explorer-menu icons -------------------------------------------
+const squareSrc = removeBackground(decodePng(readFileSync(P("logo/Logo_v.png"))), "dark");
+const tile = crop(squareSrc, bbox(squareSrc));
 
-// Square canvas: keep the aspect ratio, centre the artwork and leave a small margin.
-function square(size) {
-  const inner = size * (1 - 2 * ICON_MARGIN);
-  const k = inner / Math.max(cw, ch);
-  const dw = Math.round(cw * k), dh = Math.round(ch * k);
-  const art = resample(transparent, bb.x0, bb.y0, cw, ch, dw, dh);
-  const px = Buffer.alloc(size * size * 4);
-  const ox = Math.round((size - dw) / 2), oy = Math.round((size - dh) / 2);
-  for (let y = 0; y < dh; y++) art.px.copy(px, ((y + oy) * size + ox) * 4, y * dw * 4, (y + 1) * dw * 4);
-  return { w: size, h: size, px };
+// The artwork is slightly wider than tall; it is stretched to a true square so it fills the icon like other apps.
+function square(size, margin = 0) {
+  const inner = Math.max(1, Math.round(size * (1 - 2 * margin)));
+  const canvas = blank(size, size, [0, 0, 0, 0]);
+  const o = Math.round((size - inner) / 2);
+  const art = scaled(tile, inner, inner);
+  for (let y = 0; y < inner; y++) art.px.copy(canvas.px, ((y + o) * size + o) * 4, y * inner * 4, (y + 1) * inner * 4);
+  return canvas;
 }
 
-const icon = square(ICON_SIZE);
-write(resolve(root, "crates/archive-desktop/app-icon.png"), icon);
-write(resolve(root, "apps/desktop-ui/public/logo.png"), resample(icon, 0, 0, ICON_SIZE, ICON_SIZE, 256, 256));
-write(resolve(root, "apps/desktop-ui/public/favicon.png"), resample(icon, 0, 0, ICON_SIZE, ICON_SIZE, 64, 64));
+write(P("crates/archive-desktop/app-icon.png"), square(1024, 0.02));
+for (const [name, size] of [["32x32", 32], ["64x64", 64], ["128x128", 128], ["128x128@2x", 256], ["icon", 512]]) {
+  write(`${ICONS}/${name}.png`, square(size, size >= 128 ? 0.02 : 0));
+}
+for (const s of [30, 44, 71, 89, 107, 142, 150, 284, 310]) write(`${ICONS}/Square${s}x${s}Logo.png`, square(s, 0.02));
+write(`${ICONS}/StoreLogo.png`, square(50, 0.02));
+// Small frames use no margin so the mark stays readable at 16-32 px (Explorer menus, taskbar, title bar).
+write(`${ICONS}/icon.ico`, ico([16, 20, 24, 32, 40, 48, 64, 128, 256].map((s) => square(s, s <= 32 ? 0 : 0.02))));
+// macOS draws app icons inside an 824/1024 safe area.
+write(
+  `${ICONS}/icon.icns`,
+  icns([
+    ["icp4", square(16, 0.06)], ["icp5", square(32, 0.06)], ["icp6", square(64, 0.06)],
+    ["ic07", square(128, 0.08)], ["ic08", square(256, 0.08)], ["ic09", square(512, 0.08)], ["ic10", square(1024, 0.08)],
+    ["ic11", square(32, 0.06)], ["ic12", square(64, 0.06)], ["ic13", square(256, 0.08)], ["ic14", square(512, 0.08)],
+  ]),
+);
+write(P("apps/desktop-ui/public/logo.png"), square(256, 0.02));
+write(P("apps/desktop-ui/public/favicon.png"), square(64, 0));
+
+// ---- wide logo: in-app logo, README banner, installer images ----------------------------------------------
+const wideSrc = removeBackground(decodePng(readFileSync(P("logo/Logo.png"))), "light");
+const wide = crop(wideSrc, bbox(wideSrc));
+const wideW = 640;
+write(P("apps/desktop-ui/public/logo-wide.png"), scaled(wide, wideW, Math.round((wideW * wide.bb.h) / wide.bb.w)));
+write(P("logo/Logo_banner.png"), roundedPlate(wide, 640, 56, 44));
+write(`${WINDOWS}/nsis-header.bmp`, bmp(onWhite(150, 57, wide, [6, 6, 138, 45])));
+write(`${WINDOWS}/nsis-sidebar.bmp`, bmp(onWhite(164, 314, wide, [12, 100, 140, 114])));
+write(`${WINDOWS}/wix-banner.bmp`, bmp(onWhite(493, 58, wide, [16, 6, 461, 46], "r")));
+write(`${WINDOWS}/wix-dialog.bmp`, bmp(onWhite(493, 312, wide, [12, 100, 140, 112])));

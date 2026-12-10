@@ -64,7 +64,7 @@ Kết quả nằm ở `target/release/bundle/` (từ thư mục gốc workspace)
 | Linux | `deb/*.deb`, `appimage/*.AppImage`, `rpm/*.rpm` | Cần các gói ở bảng trên |
 | macOS | `macos/TZip.app`, `dmg/*.dmg` | Chưa ký/notarize; cần chứng chỉ Apple Developer để phát hành |
 
-Logo gốc là `logo/Logo_v.png`. `node scripts/make-logo.mjs` xóa nền đen ngoài và tạo `logo/Logo_v_transparent.png`, `crates/archive-desktop/app-icon.png` (1024 px) cùng `apps/desktop-ui/public/{logo,favicon}.png`. Sau đó chạy `tauri icon app-icon.png` trong `crates/archive-desktop` để sinh lại `icons/` (bỏ thư mục `icons/android` và `icons/ios` do lệnh tạo thêm, chưa dùng).
+Logo gốc nằm ở `logo/`: `Logo_v.png` (vuông, chỉ dùng làm icon: exe, taskbar, menu chuột phải, loại tệp `.tzip`) và `Logo.png` (ngang, dùng trong ứng dụng, README, trình cài đặt). `node scripts/make-logo.mjs` (không cần thư viện ngoài) xóa nền rồi sinh toàn bộ tài sản: `crates/archive-desktop/icons/*` (png, `icon.ico` nhiều cỡ 16-256, `icon.icns`, Square*Logo, StoreLogo) và `app-icon.png`, `crates/archive-desktop/windows/*.bmp` (ảnh NSIS/WiX), `apps/desktop-ui/public/{logo-wide,logo,favicon}.png`, `logo/Logo_banner.png`. Không cần chạy `tauri icon`. Icon trình cài đặt NSIS lấy từ `bundle.windows.nsis.installerIcon`; `tzip.exe` nhúng icon qua `crates/archive-cli/build.rs`. Tệp `.dmg`/`.msi` tự nó luôn hiện icon chung của hệ điều hành (icon tệp tùy chỉnh không đi theo tệp tải về); icon của ứng dụng bên trong lấy từ `icon.icns`/`icon.ico`.
 
 ## Cài đặt và gỡ cài đặt
 

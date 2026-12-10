@@ -21,6 +21,7 @@ pub fn default_compress_output(input: &Path, format: ArchiveFormat) -> PathBuf {
 }
 
 pub fn default_decompress_output(input: &Path) -> PathBuf {
+    let input = &crate::volume::logical_path(input);
     let file_name = input.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let lower = file_name.to_lowercase();
     let mapped: Option<String> = [(".tgz", ".tar"), (".tbz2", ".tar"), (".tbz", ".tar"), (".txz", ".tar"), (".tzst", ".tar")]
@@ -81,7 +82,7 @@ pub fn compress_file(
 }
 
 pub(crate) fn sniff_codec(path: &Path) -> Result<Codec> {
-    let mut f = File::open(path).map_err(|e| ArchiveError::io(format!("cannot open {}", path.display()), e))?;
+    let mut f = crate::volume::open_input(path)?;
     let mut head = [0u8; 8];
     let n = read_up_to(&mut f, &mut head).map_err(|e| ArchiveError::io(format!("cannot read {}", path.display()), e))?;
     codec_from_magic(&head[..n]).ok_or_else(|| ArchiveError::UnknownFormat(path.to_path_buf()))
@@ -99,8 +100,8 @@ pub fn decompress_file(input: &Path, output: Option<&Path>, overwrite: bool, lim
     };
     let output = output.map(Path::to_path_buf).unwrap_or_else(|| default_decompress_output(input));
     check_io_paths(input, &output)?;
-    let file = File::open(input).map_err(|e| ArchiveError::io(format!("cannot open {}", input.display()), e))?;
-    let total = file.metadata().map(|m| m.len()).unwrap_or(0);
+    let file = crate::volume::open_input(input)?;
+    let total = file.len();
     let (counting, pos) = CountingReader::new(file);
     let mut dec = decoder(codec, counting)?;
     let temp = prepare_output(&output, overwrite)?;

@@ -1,6 +1,5 @@
 use crate::error::{ArchiveError, Result};
 use serde::{Deserialize, Serialize};
-use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 use std::str::FromStr;
@@ -246,11 +245,11 @@ pub(crate) fn looks_like_tar(block: &[u8]) -> bool {
 /// Detects the format from file contents (magic numbers and, for compressed
 /// streams, the first decompressed block), using the file name only as a hint.
 pub fn detect_format(path: &Path) -> Result<ArchiveFormat> {
-    let mut file = File::open(path).map_err(|e| ArchiveError::io(format!("cannot open {}", path.display()), e))?;
+    let mut file = crate::volume::open_input(path)?;
     let mut head = [0u8; 512];
     let n = read_up_to(&mut file, &mut head).map_err(|e| ArchiveError::io(format!("cannot read {}", path.display()), e))?;
     let head = &head[..n];
-    let by_ext = ArchiveFormat::from_path_extension(path);
+    let by_ext = ArchiveFormat::from_path_extension(&crate::volume::logical_path(path));
     if head.starts_with(&crate::tzip::MAGIC) {
         return Ok(ArchiveFormat::Tzip);
     }
@@ -258,7 +257,7 @@ pub fn detect_format(path: &Path) -> Result<ArchiveFormat> {
         return Ok(ArchiveFormat::Zip);
     }
     if let Some(codec) = codec_from_magic(head) {
-        let file = File::open(path).map_err(|e| ArchiveError::io(format!("cannot open {}", path.display()), e))?;
+        let file = crate::volume::open_input(path)?;
         let mut dec = crate::codec::decoder(codec, file)?;
         let mut block = [0u8; 512];
         let got = read_up_to(&mut dec, &mut block).unwrap_or(0);

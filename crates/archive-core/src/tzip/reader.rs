@@ -5,16 +5,17 @@ use super::spec::*;
 use crate::entry::{ArchiveEntry, EntryKind};
 use crate::error::{ArchiveError, Result};
 use crate::options::Secret;
+use crate::volume::{open_input, MultiReader};
 use std::collections::HashMap;
-use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 use std::sync::{Arc, Mutex};
 
 pub(crate) struct TzipArchive {
-    pub path: PathBuf,
+    /// The archive (all of its volumes); each reader thread works on its own clone.
+    pub input: MultiReader,
     pub header: Header,
     pub entries: Vec<TzEntry>,
     pub blocks: Vec<BlockInfo>,
@@ -22,7 +23,7 @@ pub(crate) struct TzipArchive {
     crypto: Option<Crypto>,
 }
 
-fn read_at(f: &mut File, offset: u64, len: usize, what: &str) -> Result<Vec<u8>> {
+fn read_at(f: &mut (impl Read + Seek), offset: u64, len: usize, what: &str) -> Result<Vec<u8>> {
     f.seek(SeekFrom::Start(offset)).map_err(|e| ArchiveError::io(format!("cannot read the {what}"), e))?;
     let mut buf = vec![0u8; len];
     f.read_exact(&mut buf).map_err(|e| ArchiveError::io(format!("cannot read the {what}"), e))?;
@@ -31,8 +32,8 @@ fn read_at(f: &mut File, offset: u64, len: usize, what: &str) -> Result<Vec<u8>>
 
 impl TzipArchive {
     pub fn open(path: &Path, password: Option<&Secret>) -> Result<Self> {
-        let mut f = File::open(path).map_err(|e| ArchiveError::io(format!("cannot open {}", path.display()), e))?;
-        let len = f.metadata().map_err(|e| ArchiveError::io(format!("cannot read {}", path.display()), e))?.len();
+        let mut f = open_input(path)?;
+        let len = f.len();
         if len < (HEADER_LEN + FOOTER_LEN) as u64 {
             return Err(corrupt("the file is too short"));
         }
@@ -83,7 +84,7 @@ impl TzipArchive {
         if entries.len() as u64 != footer.entry_count || blocks.len() as u64 != footer.block_count {
             return Err(corrupt("the index does not match the footer"));
         }
-        let arch = Self { path: path.to_path_buf(), header, entries, blocks, total_raw: footer.total_raw, crypto };
+        let arch = Self { input: f.clone(), header, entries, blocks, total_raw: footer.total_raw, crypto };
         arch.validate(footer.index_offset)?;
         Ok(arch)
     }
@@ -308,24 +309,21 @@ impl Pipeline {
 }
 
 fn read_blocks(arch: &TzipArchive, needed: &[u32], jobs: SyncSender<RawBlock>, results: SyncSender<Decoded>, stop: &AtomicBool) {
-    let mut file = File::open(&arch.path);
+    let mut file = arch.input.clone();
     let mut pos: Option<u64> = None;
     for &idx in needed {
         if stop.load(Ordering::SeqCst) {
             return;
         }
         let info = &arch.blocks[idx as usize];
-        let read = match &mut file {
-            Ok(f) => (|| -> io::Result<Vec<u8>> {
-                if pos != Some(info.offset) {
-                    f.seek(SeekFrom::Start(info.offset))?;
-                }
-                let mut buf = vec![0u8; BLOCK_HEADER_LEN + info.payload_len as usize];
-                f.read_exact(&mut buf)?;
-                Ok(buf)
-            })(),
-            Err(e) => Err(io::Error::new(e.kind(), e.to_string())),
-        };
+        let read = (|| -> io::Result<Vec<u8>> {
+            if pos != Some(info.offset) {
+                file.seek(SeekFrom::Start(info.offset))?;
+            }
+            let mut buf = vec![0u8; BLOCK_HEADER_LEN + info.payload_len as usize];
+            file.read_exact(&mut buf)?;
+            Ok(buf)
+        })();
         match read {
             Ok(data) => {
                 pos = Some(info.offset + (BLOCK_HEADER_LEN + info.payload_len as usize) as u64);

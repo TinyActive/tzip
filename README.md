@@ -35,14 +35,14 @@ Dòng `deb ...` ở trên cũng có thể dán thẳng vào `/etc/apt/sources.li
 
 Cập nhật: `sudo apt update && sudo apt upgrade`. Gỡ: `sudo apt remove tzip` (và `sudo rm /etc/apt/sources.list.d/tzip.list /etc/apt/keyrings/tzip.gpg` để bỏ kho).
 
-### Fedora / RHEL / openSUSE (rpm, x86_64 và aarch64)
+### Fedora (rpm, x86_64 và aarch64)
 
 ```bash
 sudo curl -fsSL -o /etc/yum.repos.d/tzip.repo https://tinyactive.github.io/tzip/rpm/tzip.repo
 sudo dnf install tzip
 ```
 
-Cập nhật: `sudo dnf upgrade tzip`. Gỡ: `sudo dnf remove tzip`. (openSUSE: `sudo zypper addrepo https://tinyactive.github.io/tzip/rpm/tzip.repo && sudo zypper install tzip`.)
+Cập nhật: `sudo dnf upgrade tzip`. Gỡ: `sudo dnf remove tzip`. Gói rpm cần `webkit2gtk4.1` nên chạy trên Fedora hiện hành; RHEL/Rocky/Alma 9 chưa có thư viện này nên **chưa được hỗ trợ**; openSUSE chưa được kiểm tra.
 
 Gói `tzip` cài cả ứng dụng giao diện (`tzip-desktop`, mục "TZip" trong menu ứng dụng) và lệnh `tzip`.
 

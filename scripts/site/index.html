@@ -17,7 +17,7 @@
 </head>
 <body>
 <h1><img src="logo.png" alt="">TZip</h1>
-<p>Phần mềm nén và giải nén đa nền tảng. Trang này là kho cài đặt <strong>APT</strong> (Debian/Ubuntu) và <strong>RPM</strong> (Fedora/RHEL/openSUSE) của TZip; cài một lần, sau đó luôn nhận bản mới nhất qua cập nhật hệ thống.
+<p>Phần mềm nén và giải nén đa nền tảng. Trang này là kho cài đặt <strong>APT</strong> (Debian/Ubuntu) và <strong>RPM</strong> (Fedora) của TZip; cài một lần, sau đó luôn nhận bản mới nhất qua cập nhật hệ thống.
 Bản cho Windows và macOS, AppImage và CLI nằm ở <a href="https://github.com/TinyActive/tzip/releases/latest">GitHub Releases</a>.</p>
 
 <h2>Debian / Ubuntu (amd64, arm64)</h2>
@@ -29,10 +29,10 @@ sudo apt update
 sudo apt install tzip</code></pre>
 <p>Cập nhật: <code>sudo apt update &amp;&amp; sudo apt upgrade</code>. Gỡ: <code>sudo apt remove tzip</code>.</p>
 
-<h2>Fedora / RHEL / openSUSE (x86_64, aarch64)</h2>
+<h2>Fedora (x86_64, aarch64)</h2>
 <pre><code>sudo curl -fsSL -o /etc/yum.repos.d/tzip.repo https://tinyactive.github.io/tzip/rpm/tzip.repo
 sudo dnf install tzip</code></pre>
-<p>Cập nhật: <code>sudo dnf upgrade tzip</code>. Gỡ: <code>sudo dnf remove tzip</code>.</p>
+<p>Cập nhật: <code>sudo dnf upgrade tzip</code>. Gỡ: <code>sudo dnf remove tzip</code>. Cần <code>webkit2gtk4.1</code>; RHEL/Rocky/Alma 9 chưa được hỗ trợ.</p>
 
 <h2>Khóa ký</h2>
 <p>Kho được ký bằng khóa GPG: <a href="tzip-archive-keyring.asc">tzip-archive-keyring.asc</a> (dạng văn bản) và <a href="tzip-archive-keyring.gpg">tzip-archive-keyring.gpg</a> (dạng nhị phân cho apt). Vân tay khóa: <code>@FPR@</code>.</p>

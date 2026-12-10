@@ -54,13 +54,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["fedora:latest", "rockylinux:9"]
+        image: ["fedora:latest", "fedora:40"]
     steps:
       - name: Thêm kho theo hướng dẫn trong README và cài
         shell: bash
         run: |
           set -euo pipefail
-          dnf -y install curl
+          command -v curl >/dev/null || dnf -y install curl
           curl -fsSL -o /etc/yum.repos.d/tzip.repo https://tinyactive.github.io/tzip/rpm/tzip.repo
           dnf -y install tzip
           rpm -q tzip

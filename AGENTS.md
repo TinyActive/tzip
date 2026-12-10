@@ -35,4 +35,6 @@ Chi tiết: `CONTRIBUTING.md`, `docs/RELEASING.md`. Version phát hành **do CI 
 
 - On a Windows machine without MSVC use `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu` (MinGW). Do not add `cdylib` to `archive-desktop` (MinGW export limit).
 - `tauri build` runs `beforeBuildCommand` from the parent of `crates/archive-desktop`, hence `npm --prefix ../apps/desktop-ui` in `tauri.conf.json`.
+- Windows PowerShell 5: `Get-Content`/`Set-Content`/`Add-Content` làm hỏng tiếng Việt (UTF-8 bị đọc như ANSI). Sửa tệp bằng công cụ edit hoặc `[IO.File]::ReadAllText/WriteAllText` với `New-Object Text.UTF8Encoding($false)`.
+- Máy dev có thể không chạy được `cargo`/`rustfmt` trực tiếp trong `D:\rzip` (lỗi "could not canonicalize path"); chép repo sang ổ C (`robocopy ... /XD target node_modules .git`) rồi chạy kiểm tra ở đó.
 - `scripts/e2e-gui.mjs` drives the built Windows app through WebView2 DevTools (see docs/BUILD.md).

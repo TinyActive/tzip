@@ -1,0 +1,24 @@
+[package]
+name = "archive-cli"
+description = "Command line interface for the archive-core library"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "tzip"
+path = "src/main.rs"
+
+[dependencies]
+archive-core = { path = "../archive-core" }
+archive-shell = { path = "../archive-shell" }
+clap = { version = "4", features = ["derive"] }
+serde_json = "1"
+ctrlc = "3"
+rpassword = "7"
+serde = "1"
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"

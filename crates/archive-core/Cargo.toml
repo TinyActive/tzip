@@ -1,0 +1,28 @@
+[package]
+name = "archive-core"
+description = "Archive creation, listing, testing and safe extraction (ZIP, TAR family, GZ/BZ2/XZ/ZST)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+bzip2 = "0.6"
+flate2 = "1"
+liblzma = "0.4"
+serde = { version = "1", features = ["derive"] }
+tar = "0.4"
+thiserror = "2"
+zip = { version = "9", default-features = false, features = ["deflate", "aes-crypto", "bzip2", "zstd", "time"] }
+zstd = "0.14"
+glob = "0.3"
+time = "0.3"
+tempfile = "3"
+blake3 = "1.8.9"
+chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
+argon2 = "0.6.0"
+zeroize = "1.9.2"
+getrandom = "0.4.3"
+
+[dev-dependencies]
+serde_json = "1"

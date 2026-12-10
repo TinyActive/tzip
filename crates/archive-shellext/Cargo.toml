@@ -1,0 +1,30 @@
+[package]
+name = "archive-shellext"
+description = "TZip Windows Explorer context-menu handler (COM in-process shell extension)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "tzip_shellext"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+archive-shell = { path = "../archive-shell" }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_System_Com",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Ole",
+  "Win32_System_Registry",
+  "Win32_System_SystemServices",
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  "Win32_UI_WindowsAndMessaging",
+]

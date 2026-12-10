@@ -1,0 +1,5 @@
+Types: deb
+URIs: https://tinyactive.github.io/tzip/apt
+Suites: stable
+Components: main
+Signed-By: /etc/apt/keyrings/tzip.gpg

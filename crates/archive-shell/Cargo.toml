@@ -1,0 +1,17 @@
+[package]
+name = "archive-shell"
+description = "Context-menu (file manager) integration for TZip: Windows Explorer and Linux file managers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"

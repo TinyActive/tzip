@@ -1,0 +1,33 @@
+# Rust
+/target
+
+# Node / Vite (apps/desktop-ui)
+node_modules/
+/apps/desktop-ui/dist
+
+# Tauri (file sinh tự động)
+/crates/archive-desktop/gen
+
+# Đầu ra build ở thư mục gốc
+/dist
+
+# Log
+*.log
+
+# Biến môi trường / bí mật cục bộ
+.env
+.env.*
+!.env.example
+
+# IDE / công cụ cục bộ
+.idea/
+.vscode/
+.windsurf/
+
+# Tài liệu nội bộ, không cần để build
+/CLAUDE_MASTER_PROMPT_RUST_ARCHIVER.md
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+/x86_64-pc-windows-gnu

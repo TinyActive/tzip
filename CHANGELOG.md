@@ -1,0 +1,58 @@
+# Changelog
+
+## Chưa phát hành
+
+### Thêm
+
+- Phát hành tự động: workflow Release tính version từ git tag + Conventional Commits (`scripts/next-version.sh`, có dự phòng cho commit sai chuẩn và ghi đè bằng `workflow_dispatch`/`Release-As`), build Linux (deb, rpm, AppImage; amd64 + arm64), Windows (NSIS, MSI, portable), macOS (universal dmg) và CLI, tạo GitHub Release kèm `SHA256SUMS`; kho APT + RPM ký GPG trên GitHub Pages (`https://tinyactive.github.io/tzip/`); job `Commit lint`, hook `commit-msg`, `CONTRIBUTING.md`, `docs/RELEASING.md`. Gói deb/rpm cài thêm lệnh `tzip`. `tauri.conf.json` không còn khai báo `version` (lấy từ `Cargo.toml`).
+- Logo TZip mới (`logo/Logo_v.png`): xóa nền tự động (`scripts/make-logo.mjs`), thay toàn bộ icon ứng dụng/trình cài đặt/liên kết tệp, favicon, logo ở thanh công cụ và màn hình chưa mở archive.
+- Định dạng `.tzip` (container riêng, đặc tả `docs/TZIP.md`): nén/giải nén song song theo khối zstd độc lập (mặc định dùng mọi lõi CPU, đầu ra không phụ thuộc số luồng), checksum BLAKE3 theo khối và theo tệp, index cuối tệp hai bản + footer, đọc lại kiểm tra trước khi lưu (`Phase::Verifying`), mã hóa XChaCha20-Poly1305 + Argon2id (mã hóa cả tên tệp). Tích hợp `archive-core`, CLI (`--threads`, `--block-size`, `--verify`/`--no-verify`, `list --password`), GUI (chọn tzip làm mặc định, số luồng, kiểm tra sau khi nén, hỏi mật khẩu khi mở), menu chuột phải (`Nén thành .tzip`, nhận diện `.tzip`).
+- `list_archive` nhận thêm tham số mật khẩu (thay đổi API); `test_archive_with_threads`; `CreateOptions.threads/block_size/verify`, `ExtractOptions.threads`; `CreateReport.warnings/threads_used/verified`.
+
+- Liên kết tệp (nhấn đúp để mở, Windows): trình cài đặt NSIS đăng ký `.tzip`; hộp thoại **Mở bằng TZip** trong ứng dụng đặt/bỏ chương trình mặc định cho `.tzip`, `.zip`, `.tar`, `.gz`/`.tgz`, `.bz2`/`.tbz2`, `.xz`/`.txz`, `.zst`/`.tzst` chỉ trong HKCU, lưu và khôi phục chương trình cũ, đăng ký TZip ở trang Ứng dụng mặc định, và thanh nhắc một lần nếu `.tzip` chưa thuộc TZip. Trình gỡ cài đặt gỡ các liên kết này (`archive-shell::assoc`).
+
+### Số đo
+
+Một lần đo trên 255 MB tổng hợp (4 luồng logic): `.tzip` Normal 2,30 s (1 luồng) → 1,31 s (4 luồng, gồm kiểm tra sau ghi); `.tar.zst` 2,29 s; `.zip` 5,87 s. Chi tiết và điều kiện đo trong `docs/TZIP.md`.
+
+### Sửa lỗi
+
+- `.tar.zst`/`.zst` do TZip tạo giờ có checksum nội dung zstd; trước đây hỏng dữ liệu bên trong không bị `test`/`extract` phát hiện (kiểm thử `damaged_data_is_detected_by_test_and_extract`).
+- TAR: tệp nguồn bị rút ngắn giữa lúc quét và lúc đọc từng tạo ra archive hỏng mà không báo lỗi; nay tạo thất bại và không để lại archive. Tệp lớn lên được cắt đúng kích thước đã quét kèm cảnh báo; ZIP/TZIP cảnh báo khi kích thước thay đổi (`files_changing_while_archiving_do_not_corrupt_the_archive`).
+- Sau khi đổi tên archive vừa tạo, đồng bộ thư mục chứa (Unix) để bền hơn khi mất điện.
+
+## 0.1.0 – phiên bản đầu
+
+### Đã triển khai
+
+- `archive-core`: tạo/liệt kê/kiểm tra/giải nén ZIP (Store, Deflate, AES-256), TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.ZST và nén/giải nén một tệp GZ, BZ2, XZ, ZST; nhận diện định dạng theo nội dung.
+- Bảo vệ: path traversal/Zip Slip, đường dẫn tuyệt đối/UNC/ổ đĩa, tên thiết bị và ADS của Windows, không tạo/đi theo symlink, ghi qua tệp tạm + đổi tên, chính sách ghi đè (bỏ qua/ghi đè/đổi tên/hỏi), giới hạn archive bomb (dung lượng, số mục, độ sâu, tỷ lệ nén).
+- Tiến trình thực và hủy an toàn cho mọi tác vụ.
+- CLI `tzip`: `create`, `list`, `extract`, `test`, `compress`, `decompress`, `formats`; `--quiet`, `--json`; mã thoát rõ ràng; mật khẩu qua nhắc ẩn hoặc biến môi trường.
+- Ứng dụng desktop TZip (Tauri 2 + React/TypeScript): kéo thả, chọn tệp/thư mục, tạo archive, xem archive (danh sách ảo hóa, tìm kiếm, sắp xếp, chọn nhiều, chi tiết), giải nén mục đã chọn/toàn bộ, kiểm tra, mật khẩu, hỏi khi trùng tệp, tiến trình + hủy, tiếng Việt/English, chế độ sáng/tối theo hệ thống.
+- Tài liệu, workflow CI/release GitHub Actions, cấu hình đóng gói Tauri (NSIS/MSI/deb/AppImage/rpm/dmg).
+- Menu chuột phải kiểu WinRAR (crate `archive-shell`): nén nhanh (.zip, .tar.gz, .tar.xz, .tar.zst), "Thêm vào archive…", giải nén tại đây / vào thư mục cùng tên / vào…, kiểm tra, mở; người dùng chọn mục hiển thị và chế độ menu con; Windows (registry HKCU), Linux (Dolphin/Nemo/Nautilus); hộp thoại cài đặt trong ứng dụng và lệnh `tzip shell install|uninstall|status`; gom nhiều tệp được chọn thành một tác vụ.
+
+### Chưa hỗ trợ / giới hạn
+
+7Z, RAR, chia volume, mã hóa TAR, khôi phục symlink/hard link, menu chuột phải trên macOS; chạy một tác vụ tại một thời điểm trong GUI; thời gian ZIP theo UTC. Xem README và `docs/`.
+
+### Trạng thái xác minh (máy phát triển Windows 11 x64, toolchain `stable-x86_64-pc-windows-gnu` 1.100.1)
+
+Đã chạy và đạt:
+
+- `cargo fmt --all -- --check`
+- `cargo clippy --workspace --all-targets --all-features -- -D warnings` (cả `archive-core`/`archive-cli` với target `x86_64-unknown-linux-gnu`)
+- `cargo test --workspace`: 57 test Rust (4 unit + 25 round-trip + 15 bảo mật trong `archive-core`, 8 kiểm thử tích hợp CLI, 2 unit test CLI, 3 backend desktop)
+- `npm run typecheck`, `npm run lint`, `npm test` (9 test), `npm run build` trong `apps/desktop-ui`
+- Kiểm thử giao diện thật `scripts/e2e-gui.mjs` (28 bước, gồm hộp thoại menu chuột phải): thả thư mục, tạo ZIP, mở, xem chi tiết, kiểm tra, giải nén mục đã chọn và toàn bộ, hộp thoại hỏi khi trùng tệp, tạo ZIP có mật khẩu, nhập sai/đúng mật khẩu
+- `tauri build --bundles nsis` tạo `TZip_0.1.0_x64-setup.exe` (2,7 MiB) và bản portable `tzip-desktop.exe` + `tzip.exe` (CLI)
+- Thử tải lớn: 2,2 GB dữ liệu ngẫu nhiên (buộc đường ZIP64) qua ZIP, TAR.ZST, TAR.XZ: tạo → kiểm tra → giải nén → SHA-256 khớp; bộ nhớ đỉnh đo được 5–13 MiB. Thời gian tạo trên máy phát triển: ZIP (Deflate 6) 60 s, TAR.ZST (mức 3) 8,5 s, TAR.XZ (mức Fast) 558 s; giải nén 2–4 s (đọc từ cache hệ điều hành). Đây chỉ là số đo một lần, không phải cam kết hiệu năng.
+
+**Chưa xác minh:**
+
+- Chạy test trên Linux và macOS thực (mới `check`/`clippy` cho Linux; các test phụ thuộc symlink của Unix trong `security.rs` chưa được chạy vì máy phát triển là Windows).
+- Build với toolchain MSVC, gói MSI, `.deb`, AppImage, `.dmg`; cài đặt thật bằng `TZip_0.1.0_x64-setup.exe` (đã tạo nhưng chưa chạy cài đặt/gỡ cài đặt).
+- Các workflow GitHub Actions (`ci.yml`, `release.yml`).
+- Ký mã (code signing) và notarize macOS.
+- Menu chuột phải: Linux (Dolphin/Nemo/Nautilus) mới chỉ kiểm tra nội dung tệp sinh ra, chưa thử trên máy Linux thật; Windows chỉ kiểm tra bằng unit test registry (nhánh tạm) và chạy thật ứng dụng với đúng tham số Explorer truyền (`scripts/e2e-quick.ps1`, 11/11 bước), chưa thao tác chuột trong Explorer; menu mới của Windows 11 chưa hỗ trợ (dùng Hiện thêm tùy chọn); hook gỡ NSIS chưa chạy thử gỡ cài đặt.

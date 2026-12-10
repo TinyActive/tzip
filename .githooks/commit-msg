@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Hook commit-msg: kiểm tra Conventional Commits. Cài bằng scripts/setup-hooks.sh
+root="$(git rev-parse --show-toplevel)"
+exec bash "$root/scripts/check-commit-message.sh" "$1"

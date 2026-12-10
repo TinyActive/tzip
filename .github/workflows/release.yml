@@ -1,0 +1,235 @@
+name: Release
+
+# Tự động phát hành sau khi CI xanh trên main (hoặc chạy tay).
+# Version do scripts/next-version.sh tính từ git tag + Conventional Commits.
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Mức tăng version (auto = theo Conventional Commits)"
+        type: choice
+        default: auto
+        options: [auto, patch, minor, major]
+      version:
+        description: "Ép version cụ thể X.Y.Z (tùy chọn, bỏ trống để tự tính)"
+        type: string
+        required: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    name: Tính version
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.v.outputs.release }}
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      prev_tag: ${{ steps.v.outputs.prev_tag }}
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: v
+        env:
+          INPUT_BUMP: ${{ inputs.bump }}
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          git fetch --tags --force origin
+          if [ "$EVENT_NAME" = workflow_run ]; then
+            export MAIN_TIP="$(git ls-remote origin refs/heads/main | cut -f1)"
+          fi
+          bash scripts/next-version.sh
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-22.04, platform: linux, bundles: "deb,rpm,appimage", rust_targets: "", tauri_args: "" }
+          - { name: linux-arm64, os: ubuntu-22.04-arm, platform: linux, bundles: "deb,rpm", rust_targets: "", tauri_args: "" }
+          - { name: windows-x64, os: windows-latest, platform: windows, bundles: "nsis,msi", rust_targets: "", tauri_args: "" }
+          - { name: macos-universal, os: macos-latest, platform: macos, bundles: "dmg,app", rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin", tauri_args: "--target universal-apple-darwin" }
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+      - name: Áp version ${{ needs.version.outputs.version }}
+        run: bash scripts/apply-version.sh "$VERSION"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop-ui/package-lock.json
+      - name: Linux system dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf libfuse2 rpm file
+      - name: Frontend dependencies
+        working-directory: apps/desktop-ui
+        run: npm ci
+      - name: Build CLI (tzip)
+        run: |
+          if [ "${{ matrix.platform }}" = macos ]; then
+            cargo build --release -p archive-cli --target aarch64-apple-darwin
+            cargo build --release -p archive-cli --target x86_64-apple-darwin
+            mkdir -p target/release
+            lipo -create -output target/release/tzip \
+              target/aarch64-apple-darwin/release/tzip target/x86_64-apple-darwin/release/tzip
+          else
+            cargo build --release -p archive-cli
+          fi
+      - name: Build desktop bundles
+        working-directory: crates/archive-desktop
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: node ../../apps/desktop-ui/node_modules/@tauri-apps/cli/tauri.js build --bundles ${{ matrix.bundles }} ${{ matrix.tauri_args }}
+      - name: Collect artifacts
+        run: bash scripts/collect-artifacts.sh "${{ matrix.platform }}" "$VERSION" dist-out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.name }}
+          path: dist-out/*
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+      PREV_TAG: ${{ needs.version.outputs.prev_tag }}
+      SHA: ${{ needs.version.outputs.sha }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Tạo release
+        run: |
+          cd dist
+          sha256sum -- * > SHA256SUMS
+          ls -l
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG đã tồn tại, bỏ qua."
+            exit 0
+          fi
+          args=(--repo "$GITHUB_REPOSITORY" --target "$SHA" --title "TZip $TAG" --generate-notes --latest)
+          if [ -n "$PREV_TAG" ]; then args+=(--notes-start-tag "$PREV_TAG"); fi
+          gh release create "$TAG" "${args[@]}" -- *
+
+  pages:
+    name: APT + RPM repo (GitHub Pages)
+    needs: [version, release]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+      - name: Công cụ đóng gói repo
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils createrepo-c rpm gnupg
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist
+      - name: Lấy nội dung gh-pages hiện có
+        run: |
+          mkdir -p site
+          if git ls-remote --exit-code --heads "https://github.com/$GITHUB_REPOSITORY.git" gh-pages >/dev/null 2>&1; then
+            git clone --depth 1 --branch gh-pages "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" site
+            rm -rf site/.git
+          fi
+      - name: Nhập khóa GPG
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          if [ -z "$GPG_PRIVATE_KEY" ]; then echo "Thiếu secret GPG_PRIVATE_KEY" >&2; exit 1; fi
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          fpr="$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr:/ {print $10; exit}')"
+          echo "GPG_KEY_ID=$fpr" >> "$GITHUB_ENV"
+      - name: Dựng APT repo
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          mkdir -p debs
+          cp dist/*.deb debs/
+          bash scripts/build-apt-repo.sh site debs
+      - name: Dựng RPM repo
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          mkdir -p rpms
+          cp dist/*.rpm rpms/
+          bash scripts/build-rpm-repo.sh site rpms
+      - name: Tệp tĩnh của site
+        run: |
+          gpg --export "$GPG_KEY_ID" > site/tzip-archive-keyring.gpg
+          gpg --armor --export "$GPG_KEY_ID" > site/tzip-archive-keyring.asc
+          sed "s/@FPR@/$GPG_KEY_ID/" scripts/site/index.html > site/index.html
+          cp apps/desktop-ui/public/logo.png site/logo.png
+          cp scripts/site/tzip.repo site/rpm/tzip.repo
+          cp scripts/site/tzip.sources site/apt/tzip.sources
+          echo 'deb [signed-by=/etc/apt/keyrings/tzip.gpg] https://tinyactive.github.io/tzip/apt stable main' > site/apt/tzip.list
+          touch site/.nojekyll
+          find site -maxdepth 3 -type f | sort | head -n 80
+          du -sh site
+      - name: Xuất bản lên nhánh gh-pages
+        run: |
+          cd site
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config commit.gpgsign false
+          git add -A
+          git commit -q -m "chore: publish repo for $TAG"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push -f origin gh-pages

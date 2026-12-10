@@ -1,0 +1,33 @@
+name: Commit lint
+
+# Tiêu đề PR sẽ trở thành thông điệp commit trên main khi squash merge, và quyết định version phát hành.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  commit-lint:
+    name: Conventional Commits
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tiêu đề PR (bắt buộc)
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: bash scripts/check-commit-message.sh "$TITLE"
+      - name: Các commit trong PR (chỉ cảnh báo vì sẽ bị squash)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git log --format='%h %s' "$BASE..$HEAD" | while read -r sha subject; do
+            if ! bash scripts/check-commit-message.sh "$subject" 2>/dev/null; then
+              echo "::warning::Commit $sha không đúng chuẩn Conventional Commits: $subject"
+            fi
+          done

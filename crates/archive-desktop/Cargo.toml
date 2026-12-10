@@ -1,0 +1,27 @@
+[package]
+name = "archive-desktop"
+description = "TZip desktop application (Tauri 2 shell around archive-core)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "archive_desktop_lib"
+
+[[bin]]
+name = "tzip-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+archive-core = { path = "../archive-core" }
+archive-shell = { path = "../archive-shell" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"

@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/archive-core", "crates/archive-cli", "crates/archive-desktop", "crates/archive-shell", "crates/archive-shellext"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+rust-version = "1.85"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

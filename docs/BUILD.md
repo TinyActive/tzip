@@ -19,9 +19,13 @@ cargo test -p archive-core -p archive-cli
 
 | OS | Cần có |
 |---|---|
-| Windows 10/11 | WebView2 Runtime (có sẵn trên Windows 11; trình cài đặt NSIS cài kèm nếu thiếu) |
+| Windows 10/11 | WebView2 Runtime (có sẵn trên Windows 11; trình cài đặt NSIS cài kèm nếu thiếu). Không cần Microsoft Visual C++ Redistributable: `.cargo/config.toml` link tĩnh CRT (`+crt-static`) cho target MSVC |
 | Linux (Debian/Ubuntu) | `sudo apt install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf build-essential` |
 | macOS | Xcode Command Line Tools |
+
+### Kiểm tra không phụ thuộc VC++ Redistributable (Windows, toolchain MSVC)
+
+Sau khi build release, `./scripts/check-static-crt.ps1` báo lỗi nếu `tzip.exe` hoặc `tzip-desktop.exe` còn import `VCRUNTIME140.dll`, `MSVCP140.dll`... (dùng `dumpbin /dependents` nếu có Visual Studio, nếu không thì quét chuỗi trong tệp). CI chạy script này ở job Windows và trong workflow Release. Đừng đặt biến môi trường `RUSTFLAGS` khi build: nó ghi đè `rustflags` trong `.cargo/config.toml` và làm mất liên kết tĩnh.
 
 ## Kiểm tra chất lượng
 

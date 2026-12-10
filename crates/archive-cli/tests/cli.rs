@@ -215,3 +215,44 @@ fn tzip_damage_exit_code_and_encrypted_flow() {
     assert!(with(&["extract", "s.tzip", "-o", "w", "--password-env", "ARCH_PW"], "s3cret").status.success());
     assert_eq!(fs::read_to_string(r.join("w/data/docs/a.txt")).unwrap(), "alpha");
 }
+
+#[test]
+fn path_status_reports_without_changing_anything() {
+    let tmp = tempfile::tempdir().unwrap();
+    let json = ok(&["--json", "path", "status"], tmp.path());
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert!(v["bundled_cli"].is_string(), "{json}");
+    assert!(v["registered"].is_boolean() && v["opted_out"].is_boolean(), "{json}");
+}
+
+#[cfg(unix)]
+#[test]
+fn path_install_and_uninstall_in_a_private_home() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    fs::create_dir_all(&home).unwrap();
+    let path_cmd = |action: &str| {
+        let o = Command::new(env!("CARGO_BIN_EXE_tzip"))
+            .args(["--json", "path", action])
+            .env("HOME", &home)
+            .env("XDG_CONFIG_HOME", home.join(".config"))
+            .env("XDG_DATA_HOME", home.join(".local/share"))
+            .env_remove("APPIMAGE")
+            .output()
+            .unwrap();
+        assert!(o.status.success(), "{action}: {}", String::from_utf8_lossy(&o.stderr));
+        serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap()
+    };
+    let installed = path_cmd("install");
+    let link = home.join(".local/bin/tzip");
+    match installed["outcome"].as_str().unwrap() {
+        "registered" => {
+            assert_eq!(fs::read_link(&link).unwrap(), Path::new(env!("CARGO_BIN_EXE_tzip")));
+            assert_eq!(path_cmd("install")["outcome"], "unchanged");
+            assert_eq!(path_cmd("uninstall")["outcome"], "removed");
+            assert!(fs::symlink_metadata(&link).is_err());
+            assert!(home.join(".config/tzip/cli-path-disabled").exists());
+        }
+        other => assert_eq!(other, "skipped_system_package", "{installed}"),
+    }
+}

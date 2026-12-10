@@ -156,6 +156,25 @@ enum Cmd {
         #[command(subcommand)]
         action: ShellCmd,
     },
+    /// Make the `tzip` command available in new terminals (installers do this automatically)
+    Path {
+        #[command(subcommand)]
+        action: PathCmd,
+    },
+}
+
+#[derive(Subcommand)]
+enum PathCmd {
+    /// Register this tzip for the current user (Windows: user PATH; macOS/Linux: ~/.local/bin and the shell profile)
+    Install {
+        /// Replace a ~/.local/bin/tzip that TZip did not create
+        #[arg(long)]
+        force: bool,
+    },
+    /// Remove the registration and stop the app from registering it again
+    Uninstall,
+    /// Show whether new terminals will find tzip
+    Status,
 }
 
 #[derive(Subcommand)]
@@ -364,6 +383,14 @@ fn with_password_retry<T>(given: Option<Secret>, mut op: impl FnMut(Option<&Secr
     }
 }
 
+fn shell_err(e: archive_shell::ShellError) -> ArchiveError {
+    match e {
+        archive_shell::ShellError::Io { context, source } => ArchiveError::Io { context, source },
+        archive_shell::ShellError::Conflict(m) => ArchiveError::InvalidInput(m),
+        other => ArchiveError::Unsupported(other.to_string()),
+    }
+}
+
 fn run(cli: Cli, cancel: CancellationToken) -> Result<u8> {
     let ctx = Ctx { quiet: cli.quiet, json: cli.json, cancel };
     let bad = |m: String| ArchiveError::InvalidInput(m);
@@ -540,11 +567,31 @@ fn run(cli: Cli, cancel: CancellationToken) -> Result<u8> {
             ctx.say(format!("Decompressed {} -> {} ({})", rep.input.display(), rep.output.display(), ui::human_bytes(rep.bytes_out)));
             Ok(0)
         }
+        Cmd::Path { action } => {
+            let exe = std::env::current_exe().map_err(|e| ArchiveError::Io { context: "cannot locate this program".into(), source: e })?;
+            match action {
+                PathCmd::Install { force } => {
+                    let report = archive_shell::cli_path_install(&exe, force).map_err(shell_err)?;
+                    ctx.json(&report);
+                    ctx.say(&report.message);
+                }
+                PathCmd::Uninstall => {
+                    let report = archive_shell::cli_path_uninstall(&exe, true).map_err(shell_err)?;
+                    ctx.json(&report);
+                    ctx.say(&report.message);
+                }
+                PathCmd::Status => {
+                    let st = archive_shell::cli_path_status(&exe);
+                    if ctx.json {
+                        ctx.json(&st);
+                    } else {
+                        println!("registered: {}\nremoved on purpose: {}\n{}", st.registered, st.opted_out, st.message);
+                    }
+                }
+            }
+            Ok(0)
+        }
         Cmd::Shell { action } => {
-            let shell_err = |e: archive_shell::ShellError| match e {
-                archive_shell::ShellError::Io { context, source } => ArchiveError::Io { context, source },
-                other => ArchiveError::Unsupported(other.to_string()),
-            };
             match action {
                 ShellCmd::Install { app, items, no_cascade, lang } => {
                     let exe = app

@@ -406,13 +406,48 @@ async fn run_test(
     run_job(&jobs, job_id, events, move |ctl| test_archive(Path::new(&archive), password.as_ref(), &SafetyLimits::default(), &ctl)).await
 }
 
+/// Handles `--cli-register` / `--cli-unregister`; the result is printed for the installer log and returned as the exit code.
+fn run_cli_path(register: bool) -> i32 {
+    let result = std::env::current_exe().map_err(|e| e.to_string()).and_then(|exe| {
+        let report = if register { archive_shell::cli_path_install(&exe, false) } else { archive_shell::cli_path_uninstall(&exe, false) };
+        report.map_err(|e| e.to_string())
+    });
+    match result {
+        Ok(report) => {
+            println!("{}", report.message);
+            0
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
 pub fn run() {
     // Invoked by the uninstaller (before the files are removed): drop the context-menu entries and exit.
     if std::env::args().any(|a| a == "--shell-uninstall") {
         let _ = archive_shell::uninstall();
         let _ = archive_shell::assoc_remove_all();
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = archive_shell::cli_path_uninstall(&exe, false);
+        }
         return;
     }
+    // Invoked by the installers (and CI) right after installation: put the `tzip` command on PATH and exit.
+    if let Some(register) = std::env::args().find_map(|a| match a.as_str() {
+        "--cli-register" => Some(true),
+        "--cli-unregister" => Some(false),
+        _ => None,
+    }) {
+        std::process::exit(run_cli_path(register));
+    }
+    #[cfg(not(debug_assertions))]
+    std::thread::spawn(|| {
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = archive_shell::cli_path_ensure(&exe);
+        }
+    });
     let quick_state = Arc::new(QuickState::default());
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {

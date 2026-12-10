@@ -215,6 +215,7 @@ export function ArchiveView({ archivePath, listing, selected, onSelectedChange, 
           )}
           <span className="muted">
             {t("result_files", { files: listing.file_count, dirs: listing.dir_count })} · {formatBytes(listing.total_size)} · {formatBytes(listing.archive_size)}
+            {listing.volume_count > 1 && <> · {t("result_volumes", { n: listing.volume_count })}</>}
           </span>
         </div>
         <div className="row">

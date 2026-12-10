@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crcHex, dirNameOf, fileNameOf, formatBytes, formatDuration, octal, splitPath, swapExtension } from "./format";
+import { crcHex, dirNameOf, fileNameOf, formatBytes, formatDuration, octal, splitPath, swapExtension, volumeBytes, VOLUME_PRESETS } from "./format";
 
 describe("format helpers", () => {
   it("formats sizes", () => {
@@ -34,5 +34,17 @@ describe("format helpers", () => {
     expect(crcHex(255)).toBe("000000FF");
     expect(crcHex(null)).toBe("");
     expect(octal(0o100644)).toBe("0644");
+  });
+
+  it("converts volume sizes", () => {
+    expect(volumeBytes("100", "MiB")).toBe(100 * 1024 ** 2);
+    expect(volumeBytes("1,5", "GiB")).toBe(1.5 * 1024 ** 3);
+    expect(volumeBytes("64", "KiB")).toBe(65536);
+    expect(volumeBytes("63", "KiB")).toBeNull();
+    expect(volumeBytes("", "MiB")).toBeNull();
+    expect(volumeBytes("-2", "MiB")).toBeNull();
+    expect(volumeBytes("abc", "MiB")).toBeNull();
+    expect(volumeBytes("1e30", "GiB")).toBeNull();
+    for (const p of VOLUME_PRESETS) expect(p.bytes).toBeGreaterThanOrEqual(65536);
   });
 });

@@ -20,7 +20,7 @@ case "$os" in
   linux)
     b=target/release/bundle
     machine="$(uname -m)"
-    bash scripts/rename-linux-packages.sh "$b"
+    bash -x scripts/rename-linux-packages.sh "$b"
     deb="$(one "$b/deb/*.deb")"
     pkg="$(dpkg-deb -f "$deb" Package)"
     arch="$(dpkg-deb -f "$deb" Architecture)"

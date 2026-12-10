@@ -89,11 +89,17 @@ pub struct Control {
     pub cancel: CancellationToken,
     pub on_progress: Option<ProgressCallback>,
     pub on_conflict: Option<ConflictCallback>,
+    /// Minimum time between progress callbacks (default 100 ms); `Duration::ZERO` reports every chunk.
+    pub progress_interval: Option<Duration>,
 }
 
 impl Control {
     pub fn new() -> Self {
         Self::default()
+    }
+    pub fn with_progress_interval(mut self, interval: Duration) -> Self {
+        self.progress_interval = Some(interval);
+        self
     }
     pub fn with_cancel(mut self, token: CancellationToken) -> Self {
         self.cancel = token;
@@ -214,7 +220,8 @@ impl<'a> Tracker<'a> {
     pub fn emit(&mut self, phase: Phase, force: bool) {
         let Some(cb) = self.ctl.on_progress.clone() else { return };
         let now = Instant::now();
-        if !force && self.last_emit.is_some_and(|t| now.duration_since(t) < EMIT_INTERVAL) {
+        let interval = self.ctl.progress_interval.unwrap_or(EMIT_INTERVAL);
+        if !force && self.last_emit.is_some_and(|t| now.duration_since(t) < interval) {
             return;
         }
         let dt = now.duration_since(self.sample.0).as_secs_f64();

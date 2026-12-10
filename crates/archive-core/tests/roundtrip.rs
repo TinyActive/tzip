@@ -4,6 +4,7 @@ use archive_core::*;
 use common::*;
 use std::fs;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 #[test]
 fn roundtrip_all_multi_file_formats() {
@@ -330,7 +331,11 @@ fn cancel_during_create_keeps_existing_output_and_leaves_no_temp_files() {
         }
         let token = CancellationToken::new();
         let t2 = token.clone();
-        let c = ctl().with_cancel(token).with_progress(move |_| t2.cancel());
+        let c = ctl().with_cancel(token).with_progress_interval(Duration::ZERO).with_progress(move |p| {
+            if p.bytes_done > 100_000 {
+                t2.cancel();
+            }
+        });
         let mut o = create_opts(format, &target, vec![src.clone()]);
         o.overwrite = true;
         let e = create_archive(&o, &c).unwrap_err();
@@ -351,7 +356,11 @@ fn cancel_during_extract_removes_partial_file() {
     create_archive(&o, &ctl()).unwrap();
     let token = CancellationToken::new();
     let t2 = token.clone();
-    let c = ctl().with_cancel(token).with_progress(move |_| t2.cancel());
+    let c = ctl().with_cancel(token).with_progress_interval(Duration::ZERO).with_progress(move |p| {
+        if p.bytes_done > 1_000_000 {
+            t2.cancel();
+        }
+    });
     let dest = tmp.path().join("dest");
     let e = extract_archive(&a, &extract_opts(&dest), &c).unwrap_err();
     assert!(e.is_cancelled());

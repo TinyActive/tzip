@@ -7,6 +7,7 @@ use archive_core::{
 use common::*;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 const BS: u32 = 65536;
 
@@ -345,7 +346,11 @@ fn cancelled_create_leaves_nothing_behind() {
     o.threads = 4;
     let token = CancellationToken::new();
     let t2 = token.clone();
-    let c = ctl().with_cancel(token).with_progress(move |_| t2.cancel());
+    let c = ctl().with_cancel(token).with_progress_interval(Duration::ZERO).with_progress(move |p| {
+        if p.bytes_done > 1_000_000 {
+            t2.cancel();
+        }
+    });
     assert!(create_archive(&o, &c).unwrap_err().is_cancelled());
     assert!(!out.exists());
     let names: Vec<_> = fs::read_dir(tmp.path()).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();

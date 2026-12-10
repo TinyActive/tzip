@@ -1,0 +1,70 @@
+name: Verify package repository
+
+# Cài thử TZip từ kho APT/RPM đang công bố trên GitHub Pages trong các bản phân phối thật.
+# Chạy tay (hoặc sau khi phát hành xong) để chắc chắn người dùng cài và nâng cấp được.
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  apt:
+    name: apt (${{ matrix.image }})
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:22.04", runner: ubuntu-latest }
+          - { image: "ubuntu:24.04", runner: ubuntu-latest }
+          - { image: "debian:12", runner: ubuntu-latest }
+          - { image: "debian:12", runner: ubuntu-24.04-arm }
+    steps:
+      - name: Thêm kho theo hướng dẫn trong README và cài
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y ca-certificates curl gnupg
+          install -d -m 0755 /etc/apt/keyrings
+          curl -fsSL https://tinyactive.github.io/tzip/tzip-archive-keyring.gpg -o /etc/apt/keyrings/tzip.gpg
+          echo "deb [signed-by=/etc/apt/keyrings/tzip.gpg] https://tinyactive.github.io/tzip/apt stable main" > /etc/apt/sources.list.d/tzip.list
+          apt-get update
+          apt-get install -y tzip
+          dpkg -s tzip | grep -E '^(Package|Version|Architecture):'
+          tzip --version
+          tzip formats
+          ldd /usr/bin/tzip-desktop | grep -i 'not found' && exit 1 || true
+          test -f /usr/share/applications/TZip.desktop
+
+  rpm:
+    name: rpm (${{ matrix.image }})
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["fedora:latest", "rockylinux:9"]
+    steps:
+      - name: Thêm kho theo hướng dẫn trong README và cài
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y install curl
+          curl -fsSL -o /etc/yum.repos.d/tzip.repo https://tinyactive.github.io/tzip/rpm/tzip.repo
+          dnf -y install tzip
+          rpm -q tzip
+          tzip --version
+          tzip formats
+          rpm -V tzip || true
+          test -f /usr/share/applications/TZip.desktop

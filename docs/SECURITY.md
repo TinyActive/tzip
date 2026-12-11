@@ -81,7 +81,19 @@ Chỉ ghi vào `HKCU` (ProgID `TZip.Archive`, `Software\TZip`, `RegisteredApplic
 - Mật khẩu: kiểu `Secret` (Debug in `Secret(***)`, không `Serialize`, trường `password` bị bỏ khi serialize tùy chọn). CLI không nhận mật khẩu từ tham số dòng lệnh (lộ qua danh sách tiến trình) mà qua nhắc ẩn hoặc biến môi trường. Mật khẩu không được ghi log hay đưa vào thông báo lỗi.
 - Sai mật khẩu cho thông báo rõ ràng, không crash; GUI cho nhập lại.
 - AES của ZIP được xác thực bằng HMAC khi đọc hết dữ liệu mục; ZipCrypto không có xác thực nên TZip không tạo định dạng này.
-- TZIP mã hóa từng khối và index (nên giấu cả tên tệp) bằng AEAD; nonce duy nhất theo số thứ tự khối, AAD gắn khối với header, vị trí và kích thước nên không thể tráo/đảo/cắt mà không bị phát hiện (kiểm thử `encrypted_archives_detect_tampering_and_reordering`). Tham số Argon2id đọc từ tệp bị giới hạn (≤ 1 GiB, ≤ 16 lượt, ≤ 16 luồng) để tệp độc hại không thể buộc tiêu tốn tài nguyên tùy ý. Không có khóa nào được lưu; mất mật khẩu là mất dữ liệu.
+- TZIP mã hóa từng khối và index (nên giấu cả tên tệp) bằng AEAD; nonce duy nhất theo số thứ tự khối, AAD gắn khối với header, vị trí và kích thước nên không thể tráo/đảo/cắt mà không bị phát hiện (kiểm thử `encrypted_archives_detect_tampering_and_reordering`). Tham số Argon2id đọc từ tệp bị giới hạn (≤ 256 MiB, ≤ 8 lượt, ≤ 8 luồng; bản ghi luôn dùng 19 MiB, 2 lượt, 1 luồng) để tệp độc hại không thể buộc tiêu tốn tài nguyên tùy ý. Không có khóa nào được lưu; mất mật khẩu là mất dữ liệu.
+
+## Thực thi mã ngoài ý muốn (kết quả rà soát)
+
+- Không có `Command::new`/`ShellExecute` nào nhận dữ liệu từ archive; lệnh duy nhất được khởi chạy là `explorer.exe ms-settings:...` (đường dẫn tuyệt đối trong `%SystemRoot%`).
+- Cờ bảo trì của `tzip-desktop` (`--cli-register`, `--cli-unregister`, `--shell-uninstall`) chỉ có hiệu lực khi đứng đầu danh sách đối số; tên tệp truyền sau `--` không bao giờ kích hoạt chúng (`maintenance_flags_only_count_as_the_first_argument`).
+- Menu chuột phải trên Linux: đường dẫn ứng dụng được quote cho shell (`'...'`) trong script Nautilus và cho Desktop Entry (`"..."`, escape `\`, `$`, backtick, `%`) trong Dolphin/Nemo; đường dẫn có ký tự điều khiển bị từ chối; tệp được ghi qua tệp tạm rồi đổi tên nên symlink có sẵn bị thay thế thay vì ghi xuyên (`hostile_application_paths_cannot_inject_commands`, `installing_replaces_symlinks_instead_of_writing_through_them`).
+- Junction/reparse point có sẵn trong thư mục đích bị từ chối như symlink (`preexisting_junctions_in_destination_are_not_followed`, Windows); các tên kiểu WinRAR (`a.pdf /x.cmd`, ADS, `$I30`, `\\.\`) bị chặn (`windows_name_tricks_are_rejected_in_strict_mode`).
+- CLI lọc ký tự điều khiển và bidi trong tên mục/thông báo trước khi in (`terminal_escapes_in_names_are_neutralised`).
+- TZIP: số luồng giải nén bị giảm theo kích thước khối để bộ nhớ trong bay không vượt khoảng 2 GiB dù header khai báo khối 64 MiB (`hostile_block_sizes_cannot_multiply_memory_use`); tham số Argon2id bị chặn (`key_derivation_parameters_from_the_file_are_bounded`).
+- `tests/malformed.rs` đột biến ngẫu nhiên có hạt giống cố định các archive ZIP, ZIP mã hóa, TZIP, TZIP mã hóa và họ TAR (list/test/extract): không panic và không tạo tệp ngoài thư mục đích.
+- Chuỗi cung ứng: `cargo audit` không có lỗ hổng (chỉ cảnh báo "unmaintained" của phụ thuộc gián tiếp của Tauri), `npm audit --omit=dev` sạch; CI chạy lại cả hai, ghim action theo SHA và dùng `GITHUB_TOKEN` quyền tối thiểu.
+- Chưa làm (rủi ro còn lại): TOCTOU thư mục đích (xem dưới), Mark-of-the-Web/quarantine không được chép sang tệp giải nén, bản phát hành chưa ký mã, chưa có fuzzing liên tục (libFuzzer không dùng được trên toolchain Windows hiện tại).
 
 ## Quyền riêng tư
 

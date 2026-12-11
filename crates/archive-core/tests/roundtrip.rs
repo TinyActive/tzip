@@ -50,11 +50,14 @@ fn roundtrip_levels_and_store() {
     let expected = tree_map(&src);
     for (format, level) in [
         (ArchiveFormat::Zip, CompressionLevel::Store),
+        (ArchiveFormat::Zip, CompressionLevel::High),
         (ArchiveFormat::Zip, CompressionLevel::Maximum),
         (ArchiveFormat::Tar, CompressionLevel::Store),
+        (ArchiveFormat::TarGz, CompressionLevel::High),
         (ArchiveFormat::TarGz, CompressionLevel::Maximum),
         (ArchiveFormat::TarBz2, CompressionLevel::Normal),
         (ArchiveFormat::TarXz, CompressionLevel::Normal),
+        (ArchiveFormat::TarZst, CompressionLevel::High),
         (ArchiveFormat::TarZst, CompressionLevel::Maximum),
     ] {
         let archive = tmp.path().join(format!("lvl-{format}-{level:?}.{}", format.extension()));
@@ -497,6 +500,10 @@ fn level_mapping() {
     assert_eq!(Maximum.for_codec(Codec::Xz).unwrap(), 9);
     assert_eq!(Normal.for_codec(Codec::Zstd).unwrap(), 3);
     assert_eq!(Maximum.for_codec(Codec::Zstd).unwrap(), 19);
+    assert_eq!(High.for_codec(Codec::Zstd).unwrap(), 12);
+    assert_eq!(High.for_codec(Codec::Gzip).unwrap(), 8);
+    assert_eq!(High.zip_level(), Some(8));
+    assert_eq!("high".parse::<CompressionLevel>().unwrap(), High);
     assert!(Store.for_codec(Codec::Gzip).is_err());
     assert!(Store.for_codec(Codec::Zstd).is_err());
     assert_eq!(Store.zip_level(), None);

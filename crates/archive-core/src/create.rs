@@ -90,12 +90,12 @@ pub fn create_archive(opts: &CreateOptions, ctl: &Control) -> Result<CreateRepor
         }
         None => None,
     };
-    let block_log2 = match (fmt, opts.block_size) {
-        (ArchiveFormat::Tzip, 0) if opts.level == CompressionLevel::Maximum => crate::tzip::MAXIMUM_LEVEL_BLOCK_LOG2,
-        (ArchiveFormat::Tzip, 0) => crate::tzip::DEFAULT_BLOCK_LOG2,
-        (ArchiveFormat::Tzip, n) => crate::tzip::block_log2_for(n)
-            .ok_or_else(|| ArchiveError::InvalidInput(format!("invalid block size {n} (use a power of two from 65536 to 67108864)")))?,
-        _ => 0,
+    let chosen_block_log2 = match (fmt, opts.block_size) {
+        (ArchiveFormat::Tzip, n) if n > 0 => Some(
+            crate::tzip::block_log2_for(n)
+                .ok_or_else(|| ArchiveError::InvalidInput(format!("invalid block size {n} (use a power of two from 65536 to 67108864)")))?,
+        ),
+        _ => None,
     };
     if opts.level == CompressionLevel::Store && !fmt.capabilities().store_level {
         return Err(ArchiveError::Unsupported(format!("the 'store' level is not available for {fmt}")));
@@ -132,13 +132,16 @@ pub fn create_archive(opts: &CreateOptions, ctl: &Control) -> Result<CreateRepor
     let (files, dirs, out_len) = match fmt {
         ArchiveFormat::Zip => write_zip(writer, &scan.items, opts, password.as_deref(), &mut tracker, &mut skipped, &mut warnings)?,
         ArchiveFormat::Tzip => {
+            let block_log2 = chosen_block_log2.unwrap_or_else(|| crate::tzip::auto_block_log2(opts.level, scan.total_bytes));
+            let zstd_level = if opts.level == CompressionLevel::Store { 0 } else { opts.level.for_codec(Codec::Zstd)? };
             let params = crate::tzip::WriteParams {
                 block_log2,
-                zstd_level: if opts.level == CompressionLevel::Store { 0 } else { opts.level.for_codec(Codec::Zstd)? },
+                zstd_level,
                 store: opts.level == CompressionLevel::Store,
                 threads: opts.threads,
                 password: password.as_deref(),
                 total_bytes: scan.total_bytes,
+                long_range: crate::tzip::long_range(zstd_level, block_log2),
             };
             let out = crate::tzip::write_tzip(writer, &scan.items, opts, &params, &mut tracker, &mut skipped)?;
             warnings.extend(out.warnings);

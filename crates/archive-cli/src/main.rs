@@ -47,7 +47,7 @@ enum Cmd {
         format: Option<ArchiveFormat>,
         #[arg(short, long)]
         output: PathBuf,
-        /// store, fast, normal (default) or maximum
+        /// store, fast, normal (default), high or maximum
         #[arg(short = 'c', long, default_value = "normal")]
         compression: CompressionLevel,
         /// For folders, store only their contents instead of the folder itself

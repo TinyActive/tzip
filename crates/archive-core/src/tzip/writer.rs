@@ -24,6 +24,7 @@ pub(crate) struct WriteParams<'a> {
     pub threads: usize,
     pub password: Option<&'a str>,
     pub total_bytes: u64,
+    pub long_range: bool,
 }
 
 pub(crate) struct WriteOutput {
@@ -157,14 +158,35 @@ impl Write for BlockSplitter {
 struct WorkerCfg<'a> {
     store: bool,
     level: i32,
+    long_range: bool,
     crypto: Option<&'a Crypto>,
 }
 
+struct Encoders {
+    main: zstd::bulk::Compressor<'static>,
+    /// Cheap compressor used to spot blocks that the main (slow) one could not shrink anyway.
+    probe: Option<zstd::bulk::Compressor<'static>>,
+}
+
+fn encoders(cfg: &WorkerCfg<'_>) -> io::Result<Encoders> {
+    let mut main = zstd::bulk::Compressor::new(cfg.level)?;
+    main.include_checksum(true)?;
+    if cfg.long_range {
+        main.set_parameter(zstd::zstd_safe::CParameter::EnableLongDistanceMatching(true))?;
+    }
+    let probe = if cfg.level >= super::PROBE_MIN_LEVEL { Some(zstd::bulk::Compressor::new(1)?) } else { None };
+    Ok(Encoders { main, probe })
+}
+
+fn incompressible(compressed: usize, raw: usize) -> bool {
+    (compressed as u64) * 100 >= (raw as u64) * 95
+}
+
 fn worker(rx: &Mutex<Receiver<Job>>, tx: SyncSender<Done>, sh: &Shared, cfg: &WorkerCfg<'_>) {
-    let mut compressor = None;
+    let mut enc = None;
     if !cfg.store {
-        match zstd::bulk::Compressor::new(cfg.level).and_then(|mut c| c.include_checksum(true).map(|_| c)) {
-            Ok(c) => compressor = Some(c),
+        match encoders(cfg) {
+            Ok(e) => enc = Some(e),
             Err(e) => {
                 sh.fail(ArchiveError::io("cannot initialise zstd encoder", e));
                 return;
@@ -177,7 +199,7 @@ fn worker(rx: &Mutex<Receiver<Job>>, tx: SyncSender<Done>, sh: &Shared, cfg: &Wo
         if sh.aborted() {
             continue;
         }
-        match process(job, compressor.as_mut(), cfg) {
+        match process(job, enc.as_mut(), cfg) {
             Ok(d) => {
                 if tx.send(d).is_err() {
                     break;
@@ -188,16 +210,20 @@ fn worker(rx: &Mutex<Receiver<Job>>, tx: SyncSender<Done>, sh: &Shared, cfg: &Wo
     }
 }
 
-fn process(job: Job, compressor: Option<&mut zstd::bulk::Compressor<'static>>, cfg: &WorkerCfg<'_>) -> Result<Done> {
+fn process(job: Job, enc: Option<&mut Encoders>, cfg: &WorkerCfg<'_>) -> Result<Done> {
     let raw_len = job.data.len() as u32;
     let hash = hash16(&job.data);
-    let (mut flags, mut payload) = match compressor {
-        Some(c) => {
-            let z = c.compress(&job.data).map_err(|e| ArchiveError::io("zstd compression failed", e))?;
-            if (z.len() as u64) * 100 >= (raw_len as u64) * 95 {
-                (BLOCK_STORED, job.data)
-            } else {
-                (0, z)
+    let zerr = |e| ArchiveError::io("zstd compression failed", e);
+    let (mut flags, mut payload) = match enc {
+        Some(enc) => {
+            let skip = match &mut enc.probe {
+                Some(p) => incompressible(p.compress(&job.data).map_err(zerr)?.len(), job.data.len()),
+                None => false,
+            };
+            let z = if skip { None } else { Some(enc.main.compress(&job.data).map_err(zerr)?) };
+            match z {
+                Some(z) if !incompressible(z.len(), job.data.len()) => (0, z),
+                _ => (BLOCK_STORED, job.data),
             }
         }
         None => (BLOCK_STORED, job.data),
@@ -330,7 +356,7 @@ pub(crate) fn write_tzip(
     let ctx = if p.store { 0 } else { zstd_context_bytes(p.zstd_level) };
     let threads = plan_threads(p.threads, block_size, ctx, p.total_bytes);
     let shared = Arc::new(Shared::default());
-    let cfg = WorkerCfg { store: p.store, level: p.zstd_level, crypto: crypto.as_ref() };
+    let cfg = WorkerCfg { store: p.store, level: p.zstd_level, long_range: p.long_range, crypto: crypto.as_ref() };
 
     let (job_tx, job_rx) = sync_channel::<Job>(threads * 2);
     let (done_tx, done_rx) = sync_channel::<Done>(threads * 2);

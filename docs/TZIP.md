@@ -86,7 +86,7 @@ Dạng lưu trên đĩa của mỗi bản sao: zstd (mức 3) của nội dung t
 
 ## Mã hóa
 
-- Khóa 32 byte = **Argon2id** (phiên bản 0x13) từ mật khẩu UTF-8 và salt trong header. Tham số khi ghi: 19 MiB bộ nhớ, 2 lượt, 1 luồng. Khi đọc chấp nhận tới 1 GiB, 16 lượt, 16 luồng; ngoài khoảng này bị từ chối.
+- Khóa 32 byte = **Argon2id** (phiên bản 0x13) từ mật khẩu UTF-8 và salt trong header. Tham số khi ghi: 19 MiB bộ nhớ, 2 lượt, 1 luồng. Khi đọc chấp nhận tới 256 MiB, 8 lượt, 8 luồng; ngoài khoảng này bị từ chối.
 - **XChaCha20-Poly1305** cho từng khối và cho index. Nonce 24 byte = `file_id` (16 byte) + bộ đếm u64: số thứ tự khối cho khối; hằng số riêng cho index và `key_check`.
 - AAD gắn dữ liệu với đúng tệp và đúng vị trí: `H16(60 byte đầu header)` + nhãn miền (`B`/`I`/`K`) và, với khối, số thứ tự khối + `raw_len` + cờ. Vì vậy tráo, đảo thứ tự hay chép khối giữa các tệp đều làm xác thực thất bại.
 - Tên tệp nằm trong index nên **cũng được mã hóa**: cần mật khẩu để liệt kê (`list_archive` nhận mật khẩu; CLI `tzip list --password`; GUI hỏi khi mở).

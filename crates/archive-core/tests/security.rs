@@ -185,6 +185,65 @@ fn preexisting_symlinks_in_destination_are_not_followed() {
     assert_eq!(fs::read(dest.join("f.txt")).unwrap(), b"pwned");
 }
 
+#[cfg(windows)]
+#[test]
+fn preexisting_junctions_in_destination_are_not_followed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let outside = tmp.path().join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    let dest = tmp.path().join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(dest.join("junc"))
+        .arg(&outside)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !made {
+        eprintln!("skipped: cannot create a junction here");
+        return;
+    }
+    let mut t = Vec::new();
+    raw_tar_entry(&mut t, "junc/new.txt", b'0', None, b"pwned");
+    raw_tar_entry(&mut t, "junc/sub/", b'5', None, b"");
+    finish_tar(&mut t);
+    let a = tmp.path().join("j.tar");
+    fs::write(&a, &t).unwrap();
+    let r = extract_archive(&a, &extract_opts(&dest), &ctl()).unwrap();
+    assert!(r.failed.iter().any(|f| f.path == "junc/new.txt"), "{r:?}");
+    assert!(names_in(&outside).is_empty(), "nothing may be written through a junction: {:?}", names_in(&outside));
+}
+
+#[test]
+fn windows_name_tricks_are_rejected_in_strict_mode() {
+    let tmp = tempfile::tempdir().unwrap();
+    let names = [
+        "report.pdf /payload.cmd",
+        "report.pdf./payload.cmd",
+        "a/b.txt:evil.exe",
+        "a/b.txt::$DATA",
+        "a/$I30:$INDEX_ALLOCATION/x",
+        "a/NUL.txt",
+        "a/com1",
+        "a/..\\..\\x",
+        "\\\\?\\C:\\x",
+        "\\\\.\\PhysicalDrive0",
+    ];
+    let mut t = Vec::new();
+    for n in names {
+        raw_tar_entry(&mut t, n, b'0', None, b"x");
+    }
+    finish_tar(&mut t);
+    let a = tmp.path().join("w.tar");
+    fs::write(&a, &t).unwrap();
+    let dest = tmp.path().join("dest");
+    fs::create_dir_all(&dest).unwrap();
+    let r = extract_archive(&a, &extract_opts(&dest), &ctl()).unwrap();
+    assert!(names_in(&dest).is_empty(), "{:?}", names_in(&dest));
+    assert_eq!(r.failed.len(), names.len(), "{r:?}");
+}
+
 #[test]
 fn duplicate_entries_in_one_archive_never_overwrite_without_permission() {
     let tmp = tempfile::tempdir().unwrap();

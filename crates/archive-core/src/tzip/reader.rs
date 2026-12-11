@@ -207,6 +207,15 @@ fn decode_block(arch: &TzipArchive, dec: &mut zstd::bulk::Decompressor<'static>,
     Ok(data)
 }
 
+/// Upper bound for the memory held by in-flight blocks. The block size comes from the (untrusted) header, and every
+/// worker plus the two bounded queues can hold several copies of a block (raw, payload, decompressed).
+const PIPELINE_MEMORY_BUDGET: usize = 2 * 1024 * 1024 * 1024;
+const COPIES_PER_THREAD: usize = 8;
+
+fn max_threads_for_memory(block_size: usize) -> usize {
+    (PIPELINE_MEMORY_BUDGET / block_size.saturating_mul(COPIES_PER_THREAD).max(1)).max(1)
+}
+
 type FetchResult = std::result::Result<Arc<Vec<u8>>, String>;
 
 /// Reads and decodes the requested blocks in parallel; blocks are handed out in index order.
@@ -237,6 +246,7 @@ impl Pipeline {
     ) -> Self {
         let threads =
             if threads > 0 { threads.min(64) } else { std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(64) }
+                .min(max_threads_for_memory(arch.block_size()))
                 .clamp(1, needed.len().max(1));
         let stop = Arc::new(AtomicBool::new(false));
         let (job_tx, job_rx) = sync_channel::<RawBlock>(threads * 2);
@@ -387,5 +397,17 @@ impl Read for EntryReader<'_> {
             self.pos = size;
         }
         Ok(n)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::max_threads_for_memory;
+
+    #[test]
+    fn hostile_block_sizes_cannot_multiply_memory_use() {
+        assert!(max_threads_for_memory(64 << 20) <= 4);
+        assert_eq!(max_threads_for_memory(1 << 16), 4096);
+        assert!(max_threads_for_memory(usize::MAX) >= 1);
     }
 }

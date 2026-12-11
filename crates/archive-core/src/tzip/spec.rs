@@ -30,9 +30,9 @@ pub const NO_MODE: u32 = u32::MAX;
 const MIN_ENTRY_LEN: usize = 65;
 const BLOCK_INFO_LEN: usize = 16;
 
-pub const KDF_MAX_MEMORY_KIB: u32 = 1024 * 1024;
-pub const KDF_MAX_PASSES: u32 = 16;
-pub const KDF_MAX_LANES: u32 = 16;
+pub const KDF_MAX_MEMORY_KIB: u32 = 256 * 1024;
+pub const KDF_MAX_PASSES: u32 = 8;
+pub const KDF_MAX_LANES: u32 = 8;
 
 pub fn corrupt(msg: impl AsRef<str>) -> ArchiveError {
     ArchiveError::Corrupt(format!("TZIP: {}", msg.as_ref()))
@@ -360,4 +360,43 @@ pub fn decode_index(plain: &[u8]) -> Result<(Vec<TzEntry>, Vec<BlockInfo>)> {
         return Err(corrupt("unexpected data after the index"));
     }
     Ok((entries, blocks))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn encrypted_header(m_cost: u32, t_cost: u32, p_cost: u32) -> Header {
+        Header {
+            flags: FLAG_ENCRYPTED,
+            codec: CODEC_ZSTD,
+            level: 3,
+            block_log2: 20,
+            file_id: [1; 16],
+            salt: [2; 16],
+            m_cost,
+            t_cost,
+            p_cost,
+            key_check: [3; 32],
+        }
+    }
+
+    #[test]
+    fn key_derivation_parameters_from_the_file_are_bounded() {
+        assert!(Header::decode(&encrypted_header(19 * 1024, 2, 1).encode()).is_ok());
+        assert!(Header::decode(&encrypted_header(KDF_MAX_MEMORY_KIB, KDF_MAX_PASSES, KDF_MAX_LANES).encode()).is_ok());
+        for (m, t, p) in [
+            (0, 2, 1),
+            (KDF_MAX_MEMORY_KIB + 1, 2, 1),
+            (u32::MAX, 2, 1),
+            (19 * 1024, 0, 1),
+            (19 * 1024, u32::MAX, 1),
+            (19 * 1024, 2, 0),
+            (19 * 1024, 2, u32::MAX),
+        ] {
+            assert!(Header::decode(&encrypted_header(m, t, p).encode()).is_err(), "{m} {t} {p}");
+        }
+    }
+
+    const _: () = assert!(KDF_MAX_MEMORY_KIB <= 256 * 1024 && KDF_MAX_PASSES <= 8 && KDF_MAX_LANES <= 8);
 }

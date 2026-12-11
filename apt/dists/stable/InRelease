@@ -1,0 +1,47 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA512
+
+Architectures: amd64 arm64
+Codename: stable
+Components: main
+Date: Fri, 11 Dec 2026 11:43:33 +0000
+Description: TZip APT repository
+Label: TZip
+Origin: TZip
+Suite: stable
+MD5Sum:
+ b8052d276e03232f4f980af47d7224ee             3705 main/binary-amd64/Packages
+ ee1873bace93ea060949f71a3673f10b             1273 main/binary-amd64/Packages.gz
+ 0a7e4b444079bf31f324b8ceabad3615             3705 main/binary-arm64/Packages
+ b7ca3ebf8266d518303ce48aa78fb51d             1284 main/binary-arm64/Packages.gz
+SHA1:
+ 52ad948276f76d3ca9fa1e91dcd1b68c20f66594             3705 main/binary-amd64/Packages
+ 7dca66507fae7e35fd378da47e4f7b6a375f438b             1273 main/binary-amd64/Packages.gz
+ 1a20b5b4e22fe4b24928ad20d3f77df14c7a3cb8             3705 main/binary-arm64/Packages
+ 997b3a4aa9c88b8cb194d83e64b1d66889c36482             1284 main/binary-arm64/Packages.gz
+SHA256:
+ 71b9c259105eeb11da48692c8b491458b33056d3ba992c02ec037026cd62c500             3705 main/binary-amd64/Packages
+ bab761b3adcbd292294f3cfe0d492850c336040a072e8e2c0d44ded16791ffdf             1273 main/binary-amd64/Packages.gz
+ 03fa3d321e52ff666fd5507697d08c0914fc7a287e333e215357e43160fdf11f             3705 main/binary-arm64/Packages
+ da21ef3d6dee01180e66c5edc916e85a55e0e1aa3a81f8deacd8192dc3a67899             1284 main/binary-arm64/Packages.gz
+SHA512:
+ 179183ec3f4bde5741353dae347ac28256830da77c86882ccb3f7be85ff5b05e71cd98992009fdebfe272a8c3badc509248fcfe091ea9628348bca0625173082             3705 main/binary-amd64/Packages
+ 4184ea4a6746801ee14ab57890a7509dbcf7a2e81bd95734b2a2100e5362382d27fec1fa4b56927a002f94cf29e40760e3436f224e0ead6edda38295779e456b             1273 main/binary-amd64/Packages.gz
+ 30c65c35ec5d0d5a8ca611474fb09cf8b8ba36c348f0360b5d54eb36b881db92b32aaea2c8d5b4a6a64c71981c1327b3e212afc69f29e8a53b381bcad38c262f             3705 main/binary-arm64/Packages
+ 7238acd3100a007ab2e91091e5c4073ce4f6910ede94dccd16af89e6439132d470968e23d28141e759ce5363388ca2629a988fd661f9817b94598db1068d26e5             1284 main/binary-arm64/Packages.gz
+-----BEGIN PGP SIGNATURE-----
+
+iQIzBAEBCgAdFiEESQ3NasDGWhPivsB67YrxKucQR1YFAmsb4eUACgkQ7YrxKucQ
+R1bnsA//Uq4fX36VJy5XRZ1CwOajiwXRYTrxVvH7IyxriO0zHhoMP/TkjJJDqT2f
+beQBjsrJTHHFwYPJt5++Nn8ub3G20WAmwkbxLT2bf2iEYQI9HnD8sqwoGY5qtjPQ
+Y7L25hPTw6FsBiWQR4x55VtE6t2rva1JAN2RMbC4pF253cOa19kMXnP5oEsdQ85U
+r4wa52yu2u6YSn2kjQJ9aDbXGEGUGt929P4uxbaKJ9VSUEaj5h3tmFTfifaIDxxI
+Y5TYkPqsxBL6XMbHi114tb1Pq6a/4dQJKe+qMP/k5sWqw/nHu3CDH+9fYisqeAEf
+HDXV+xOuW0GxpvLNGhysUxKa7BEKIB4b8kRKN6l4opdKrozBhdB0Nd4CB4uZPyrr
+icgmhY4wgtEn+XE1lwqxe2jAxlAWeAiWBniWPMyZVqpQSktEY/7VjNKQZ8Z/zevF
+FURc8BokEqH7J1G7dqQzfrROWyzOqPH1cG1eC74QUdE6XOGzYj+ioZW+EFng1wOk
+w/IPZI4suXTRJ0RNWyyEzwuFiUDXfRsLRg90o9qcoMiap82vjbwLDKL0EsjiHcAS
+/SVVTizg9tgOioXFLqQfQ4ouTud7yzqUWRByI7kbGRRQmXrVIuFAaxti4Hqh9CQe
+3Jr1B7BboRftRGBx3+T9JBgKkwcchp4OqlREKzmuh6553qCfXys=
+=o9CE
+-----END PGP SIGNATURE-----

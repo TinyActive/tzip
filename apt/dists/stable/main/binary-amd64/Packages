@@ -1,0 +1,80 @@
+Package: tzip
+Architecture: amd64
+Version: 0.2.0
+Priority: optional
+Maintainer: tzip
+Installed-Size: 15725
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/t/tzip/tzip_0.2.0_amd64.deb
+Size: 4550716
+MD5sum: c3ae2a7209526099ec4265e8c083f50a
+SHA1: 99862302dce202d79b9824bd4bfd35583aca4f0c
+SHA256: dc457b3a38db17bba4a08eed147e80e38d0eb0e385f40b95e3d23205635336a5
+SHA512: 97960ef3c25907b4d6dc7019b34ba9e143e6e6067521b548d40163f8e06ba5188f63d28cfe63cce96a24529b02261ae426968331de4a0ffc577f38b9d17ef359
+Description: Create, browse, test and extract archives
+ TZip creates and extracts ZIP, TZIP (parallel, integrity-checked), TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.ZST and single-file GZ, BZ2, XZ and ZST archives. All processing is local.
+
+Package: tzip
+Architecture: amd64
+Version: 0.2.1
+Priority: optional
+Maintainer: tzip
+Installed-Size: 15725
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/t/tzip/tzip_0.2.1_amd64.deb
+Size: 4551304
+MD5sum: f22455f8609d714d79d41c13ab997eab
+SHA1: c65d2070a2a2912d3d684d60751c4b835e21da11
+SHA256: fef66da298f78b3f803150310a33af874b019d027be20a101fb1e64bfec795fc
+SHA512: 092274aea6ef5fc39f05bcd4e4480e75d4d083044bdca8d137fff1ec78e6393f8fe8e0c29ac72f5038e768eace89059c4945225580ea131b8fe9a2a29dc1abaa
+Description: Create, browse, test and extract archives
+ TZip creates and extracts ZIP, TZIP (parallel, integrity-checked), TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.ZST and single-file GZ, BZ2, XZ and ZST archives. All processing is local.
+
+Package: tzip
+Architecture: amd64
+Version: 0.2.2
+Priority: optional
+Maintainer: tzip
+Installed-Size: 15737
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/t/tzip/tzip_0.2.2_amd64.deb
+Size: 4553912
+MD5sum: 91438f6d0d405177aae96b851390c8be
+SHA1: e53e03692bf070abe49d6e8151a449a09d33e7f8
+SHA256: 69176c18c22e2cefc291ee305088a28fe285f1d5a45f16d8263574e581f2ac1c
+SHA512: 9e1a91f196f2e28b3e28d4807a9451dba567a5e1c98603b0797b608458280d1a45d123a7a49fba394e9d2cc6424ea53d91a6a747b543975acf77e3dd049f7f96
+Description: Create, browse, test and extract archives
+ TZip creates and extracts ZIP, TZIP (parallel, integrity-checked), TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.ZST and single-file GZ, BZ2, XZ and ZST archives. All processing is local.
+
+Package: tzip
+Architecture: amd64
+Version: 0.2.3
+Priority: optional
+Maintainer: tzip
+Installed-Size: 15737
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/t/tzip/tzip_0.2.3_amd64.deb
+Size: 4555020
+MD5sum: 523ef11359e7105473905f6a3c909718
+SHA1: 96e853bb2e2404701c048e6c3a670a71cb2ec698
+SHA256: 35fc074b52f224523fddb6365e8c27f00e735c63d0fa66a79cd951c7da8c69a8
+SHA512: df926477be6346f16de0ec0423e7d9baa837c1ef438479854d652deb26946847988002f6e9260c0a639994c14903a474cd6c53eab0cd8fab7e84eae47eea9acc
+Description: Create, browse, test and extract archives
+ TZip creates and extracts ZIP, TZIP (parallel, integrity-checked), TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.ZST and single-file GZ, BZ2, XZ and ZST archives. All processing is local.
+
+Package: tzip
+Architecture: amd64
+Version: 0.3.0
+Priority: optional
+Maintainer: tzip
+Installed-Size: 15741
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Filename: pool/main/t/tzip/tzip_0.3.0_amd64.deb
+Size: 4554620
+MD5sum: bd6d7addab285239b6db964f7c1f6bdf
+SHA1: cb8286928bec7c3c3686b6156fbe95d9660e8f2a
+SHA256: 4247cdba13e3335942162719c19cc2610257d9d5856abe9f9090d6b46c9a4fa8
+SHA512: ebfb8138cf3432fa5ae2ec05143a81f367a0181380778a10cf77b03e4211d2481dcaee441c447f6b6ff120aab9609a7ee9df01d735667747daf4f53a42a1e22a
+Description: Create, browse, test and extract archives
+ TZip creates and extracts ZIP, TZIP (parallel, integrity-checked), TAR, TAR.GZ, TAR.BZ2, TAR.XZ, TAR.ZST and single-file GZ, BZ2, XZ and ZST archives. All processing is local.
+

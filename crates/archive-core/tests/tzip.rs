@@ -116,7 +116,9 @@ fn levels_and_store() {
     write(&src.join("t.txt"), &text(1, 400_000));
     write(&src.join("n.bin"), &noise(300_000, 5));
     let mut sizes = Vec::new();
-    for level in [CompressionLevel::Store, CompressionLevel::Fast, CompressionLevel::Normal, CompressionLevel::Maximum] {
+    let levels =
+        [CompressionLevel::Store, CompressionLevel::Fast, CompressionLevel::Normal, CompressionLevel::High, CompressionLevel::Maximum];
+    for level in levels {
         let a = make(tmp.path(), &src, &format!("{level:?}.tzip"), |o| o.level = level);
         sizes.push(fs::metadata(&a).unwrap().len());
         let dest = tmp.path().join(format!("d{level:?}"));
@@ -125,6 +127,54 @@ fn levels_and_store() {
     }
     assert!(sizes[0] > 700_000, "store keeps the data as is: {sizes:?}");
     assert!(sizes[1] < 400_000, "text compresses and noise is stored without growing much: {sizes:?}");
+    assert!(sizes[3] <= sizes[2], "the high level never compresses worse than normal: {sizes:?}");
+}
+
+#[test]
+fn strong_levels_store_blocks_that_do_not_compress_and_stay_deterministic() {
+    let tmp = tempfile::tempdir().unwrap();
+    let noisy = tmp.path().join("noisy");
+    write(&noisy.join("n.bin"), &noise(500_000, 11));
+    let mixed = tmp.path().join("mixed");
+    write(&mixed.join("a.txt"), &text(1, 300_000));
+    write(&mixed.join("n.bin"), &noise(300_000, 12));
+    for level in [CompressionLevel::High, CompressionLevel::Maximum] {
+        let a = make(tmp.path(), &noisy, &format!("n{level:?}.tzip"), |o| o.level = level);
+        let len = fs::metadata(&a).unwrap().len();
+        assert!(len < 500_000 + 2_000, "{level:?}: noise must be stored, not expanded: {len}");
+        let bytes = fs::read(&a).unwrap();
+        assert!(bytes[108 + 4] & 1 == 1, "{level:?}: the first block is flagged as stored");
+
+        let one = fs::read(make(tmp.path(), &mixed, &format!("m1{level:?}.tzip"), |o| (o.level, o.threads) = (level, 1))).unwrap();
+        let many = fs::read(make(tmp.path(), &mixed, &format!("m4{level:?}.tzip"), |o| (o.level, o.threads) = (level, 4))).unwrap();
+        assert!(one == many, "{level:?}: output must not depend on the thread count");
+        let dest = tmp.path().join(format!("dm{level:?}"));
+        let rep = extract_archive(&tmp.path().join(format!("m1{level:?}.tzip")), &extract_opts(&dest), &ctl()).unwrap();
+        assert!(rep.failed.is_empty(), "{rep:?}");
+        assert_eq!(tree_map(&mixed), tree_map(&dest));
+        assert!(one.len() < 350_000, "{level:?}: the text part is compressed: {}", one.len());
+    }
+}
+
+#[test]
+fn large_blocks_with_long_range_matching_roundtrip() {
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("s");
+    let chunk = noise(1_500_000, 21);
+    let mut data = chunk.clone();
+    data.extend_from_slice(&text(2, 700_000));
+    data.extend_from_slice(&chunk);
+    write(&src.join("far.bin"), &data);
+    write(&src.join("t.txt"), &text(3, 200_000));
+    let a = make(tmp.path(), &src, "ldm.tzip", |o| {
+        o.level = CompressionLevel::High;
+        o.block_size = 16 << 20;
+    });
+    assert!(fs::metadata(&a).unwrap().len() < 2_500_000, "the far repeat of the noise is matched");
+    let dest = tmp.path().join("d");
+    let rep = extract_archive(&a, &extract_opts(&dest), &ctl()).unwrap();
+    assert!(rep.failed.is_empty(), "{rep:?}");
+    assert_eq!(tree_map(&src), tree_map(&dest));
 }
 
 #[test]

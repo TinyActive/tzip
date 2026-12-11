@@ -273,6 +273,7 @@ Compress/extract entries run immediately, like WinRAR: select several files and 
 tzip create --format zip --output backup.zip ./Documents ./Photos
 tzip create --format tar.gz --compression normal --output backup.tar.gz ./data
 tzip create --output backup.tzip ./Documents ./Photos              # parallel, self-verified after compression
+tzip create --output logs.tzip --compression high ./logs           # High level: about the old Maximum ratio at a fraction of the time
 tzip create --output big.tzip --threads 8 --block-size 8M ./data   # tune threads / block size
 tzip create --output secret.tzip --password ./Documents            # encrypted (file names too)
 

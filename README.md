@@ -272,6 +272,7 @@ tzip create --format zip --output backup.zip ./Documents ./Photos
 tzip create --format tar.gz --compression normal --output backup.tar.gz ./data
 tzip create --output backup.tzip ./Documents ./Photos              # song song, tự kiểm tra sau khi nén
 tzip create --output big.tzip --threads 8 --block-size 8M ./data   # tùy chỉnh số luồng/khối
+tzip create --output logs.tzip --compression high ./logs           # mức High: gần Maximum cũ nhưng nhanh hơn nhiều
 tzip create --output secret.tzip --password ./Documents            # mã hóa (tên tệp cũng được mã hóa)
 
 # Archive nhiều phần

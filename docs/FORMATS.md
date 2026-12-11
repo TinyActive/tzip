@@ -29,6 +29,7 @@ Nhận diện **dựa trên nội dung** (magic number): `89 54 5A 49 50 0D 0A 1
 | Store | Store | Store (không nén) | không nén | không hỗ trợ | không hỗ trợ |
 | Fast | Deflate 1 | zstd 1 | — | 1 | 1 |
 | Normal (mặc định) | Deflate 6 | zstd 3 | — | 6 | 3 |
+| High | Deflate 8 | zstd 12 | — | 8 | 12 |
 | Maximum | Deflate 9 | zstd 19 | — | 9 | 19 |
 
 Chọn "Store" với định dạng không hỗ trợ trả lỗi rõ ràng (CLI/GUI) thay vì âm thầm đổi mức. Số mức không so sánh được giữa các thuật toán. Mức zstd tối đa là 19 (không dùng chế độ ultra 20–22 vì tốn bộ nhớ lớn).

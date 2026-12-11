@@ -1,6 +1,6 @@
 export type FormatId = "zip" | "tzip" | "tar" | "tar_gz" | "tar_bz2" | "tar_xz" | "tar_zst" | "gz" | "bz2" | "xz" | "zst";
 export type VolumeStyle = "numbered" | "zip_span";
-export type Level = "store" | "fast" | "normal" | "maximum";
+export type Level = "store" | "fast" | "normal" | "high" | "maximum";
 export type OverwritePolicy = "skip" | "overwrite" | "rename" | "ask";
 
 export type ErrorKind =

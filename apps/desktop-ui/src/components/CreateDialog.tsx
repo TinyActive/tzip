@@ -90,7 +90,7 @@ export function CreateDialog({ sources, formats, onClose, onStart }: Props) {
 
   const multi = formats.filter((f) => f.multiple_files);
   const single = formats.filter((f) => !f.multiple_files);
-  const levels: Level[] = ["store", "fast", "normal", "maximum"];
+  const levels: Level[] = ["store", "fast", "normal", "high", "maximum"];
 
   return (
     <Modal

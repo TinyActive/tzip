@@ -10,6 +10,7 @@ pub enum CompressionLevel {
     Fast,
     #[default]
     Normal,
+    High,
     Maximum,
 }
 
@@ -27,9 +28,11 @@ impl CompressionLevel {
             }
             (Codec::Zstd, Self::Fast) => 1,
             (Codec::Zstd, Self::Normal) => 3,
+            (Codec::Zstd, Self::High) => 12,
             (Codec::Zstd, Self::Maximum) => 19,
             (_, Self::Fast) => 1,
             (_, Self::Normal) => 6,
+            (_, Self::High) => 8,
             (_, Self::Maximum) => 9,
         };
         Ok(v)
@@ -40,6 +43,7 @@ impl CompressionLevel {
             Self::Store => None,
             Self::Fast => Some(1),
             Self::Normal => Some(6),
+            Self::High => Some(8),
             Self::Maximum => Some(9),
         }
     }
@@ -52,8 +56,11 @@ impl std::str::FromStr for CompressionLevel {
             "store" | "none" => Ok(Self::Store),
             "fast" => Ok(Self::Fast),
             "normal" | "default" => Ok(Self::Normal),
+            "high" => Ok(Self::High),
             "maximum" | "max" | "best" => Ok(Self::Maximum),
-            _ => Err(ArchiveError::InvalidInput(format!("unknown compression level '{s}' (expected store, fast, normal or maximum)"))),
+            _ => {
+                Err(ArchiveError::InvalidInput(format!("unknown compression level '{s}' (expected store, fast, normal, high or maximum)")))
+            }
         }
     }
 }

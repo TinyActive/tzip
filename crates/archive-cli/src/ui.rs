@@ -16,6 +16,16 @@ pub fn human_bytes(n: u64) -> String {
     }
 }
 
+/// Makes text taken from an archive (entry names, error messages) safe to print on a terminal: control
+/// characters (ESC sequences, CR/LF, C1) and bidi overrides are shown as `\u{..}` instead of being interpreted.
+pub fn sanitize(s: &str) -> std::borrow::Cow<'_, str> {
+    let bad = |c: char| c.is_control() || matches!(c, '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{200E}' | '\u{200F}');
+    if !s.chars().any(bad) {
+        return s.into();
+    }
+    s.chars().map(|c| if bad(c) { format!("\\u{{{:x}}}", c as u32) } else { c.to_string() }).collect::<String>().into()
+}
+
 pub fn human_duration(secs: f64) -> String {
     let s = secs.max(0.0) as u64;
     if s >= 3600 {
@@ -87,7 +97,7 @@ pub fn progress_line(p: &Progress, width: usize) -> String {
                 c.clone()
             };
             line.push(' ');
-            line.push_str(&shown);
+            line.push_str(&sanitize(&shown));
         }
     }
     line
@@ -119,6 +129,14 @@ mod tests {
         assert!(parse_size("5q").is_err());
         assert_eq!(human_bytes(1536), "1.5 KiB");
         assert_eq!(human_bytes(12), "12 B");
+    }
+
+    #[test]
+    fn terminal_escapes_in_names_are_neutralised() {
+        assert_eq!(sanitize("dir/tệp đẹp.txt"), "dir/tệp đẹp.txt");
+        assert_eq!(sanitize("a\x1b[2J\x1b]0;pwn\x07b"), "a\\u{1b}[2J\\u{1b}]0;pwn\\u{7}b");
+        assert_eq!(sanitize("x\r\ny\u{202e}txt.exe"), "x\\u{d}\\u{a}y\\u{202e}txt.exe");
+        assert_eq!(sanitize("a\u{9b}b"), "a\\u{9b}b");
     }
 
     #[test]

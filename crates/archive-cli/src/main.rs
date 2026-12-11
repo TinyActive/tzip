@@ -280,14 +280,14 @@ impl Ctx {
 
     fn say(&self, msg: impl AsRef<str>) {
         if !self.quiet && !self.json {
-            println!("{}", msg.as_ref());
+            println!("{}", ui::sanitize(msg.as_ref()));
         }
     }
 
     fn warn(&self, msg: impl AsRef<str>) {
         if !self.quiet {
             ui::clear_progress_line();
-            eprintln!("warning: {}", msg.as_ref());
+            eprintln!("warning: {}", ui::sanitize(msg.as_ref()));
         }
     }
 
@@ -357,13 +357,13 @@ fn print_problems(ctx: &Ctx, skipped: &[SkippedItem], failed: &[FailedItem]) {
     }
     ui::clear_progress_line();
     for s in skipped.iter().take(20) {
-        eprintln!("skipped: {} ({})", s.path, s.reason);
+        eprintln!("skipped: {} ({})", ui::sanitize(&s.path), ui::sanitize(&s.reason));
     }
     if skipped.len() > 20 {
         eprintln!("... and {} more skipped entries", skipped.len() - 20);
     }
     for f in failed.iter().take(20) {
-        eprintln!("failed:  {} ({})", f.path, f.error.message);
+        eprintln!("failed:  {} ({})", ui::sanitize(&f.path), ui::sanitize(&f.error.message));
     }
     if failed.len() > 20 {
         eprintln!("... and {} more failed entries", failed.len() - 20);
@@ -490,7 +490,7 @@ fn run(cli: Cli, cancel: CancellationToken) -> Result<u8> {
                         if e.encrypted { " [encrypted]" } else { "" },
                         if e.unsafe_reason.is_some() { " [UNSAFE PATH]" } else { "" }
                     );
-                    println!("{size:>12} {packed:>12} {when:<16} {name}{flags}");
+                    println!("{size:>12} {packed:>12} {when:<16} {}{flags}", ui::sanitize(&name));
                 }
                 println!("{} files, {} folders, {} uncompressed", l.file_count, l.dir_count, ui::human_bytes(l.total_size));
                 if l.unsafe_entry_count > 0 {
@@ -694,7 +694,7 @@ fn main() -> ExitCode {
             if json {
                 eprintln!("{}", serde_json::json!({ "error": e.to_info() }));
             } else {
-                eprintln!("error: {e}");
+                eprintln!("error: {}", ui::sanitize(&e.to_string()));
                 if let ArchiveError::OutputExists(_) = e {
                     eprintln!("hint: use --overwrite to replace it");
                 }

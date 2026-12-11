@@ -99,7 +99,8 @@ Dạng lưu trên đĩa của mỗi bản sao: zstd (mức 3) của nội dung t
 - **Giải nén/kiểm tra**: một luồng đọc các khối cần thiết (bỏ qua khối của mục không được chọn), `N` luồng công nhân kiểm tra hash/AEAD và giải nén, kết quả được trả theo thứ tự cho `Engine` (cùng `safe_path`, `SafetyLimits`, xung đột, tệp tạm như mọi định dạng khác). Hash BLAKE3 của từng tệp được kiểm tra khi đọc hết tệp.
 - Số luồng mặc định = số lõi CPU (tối đa 64), tự giảm khi bộ nhớ ước tính vượt ~1,5 GiB (zstd mức cao tốn nhiều bộ nhớ hơn) và không vượt quá số khối. `--threads` ghi đè.
 - Bộ nhớ chặn trên xấp xỉ vài lần `N × kích thước khối`: các hàng đợi giữa các luồng có giới hạn.
-- Mức nén: Fast = zstd 1, Normal = zstd 3, Maximum = zstd 19, Store = không nén. Khối mặc định 4 MiB (Maximum: 8 MiB); đổi bằng `--block-size`. Khối lớn nén tốt hơn nhưng cho ít song song hơn và tốn RAM hơn.
+- Mức nén: Fast = zstd 1, Normal = zstd 3, High = zstd 12, Maximum = zstd 19, Store = không nén. Khối mặc định 4 MiB cho Fast/Normal. High và Maximum chọn khối theo tổng dung lượng nguồn (chỉ phụ thuộc mức và dữ liệu, không phụ thuộc máy): khoảng 1/8 tổng dung lượng, làm tròn xuống lũy thừa của 2, trong khoảng 4-32 MiB (Maximum: 8-32 MiB). Đổi bằng `--block-size`. Khối lớn nén tốt hơn nhưng cho ít song song hơn và tốn RAM hơn.
+- Từ mức zstd 7 trở lên (High, Maximum), mỗi khối được thăm dò bằng zstd mức 1 trước: nếu gần như không nén được (từ 95% kích thước gốc) thì lưu nguyên và bỏ qua lần nén chậm. Khi khối từ 16 MiB trở lên, zstd bật long distance matching để tìm lặp lại xa trong cùng khối. Cả hai chỉ ảnh hưởng phía ghi: frame zstd vẫn chuẩn, cửa sổ không vượt kích thước khối (tối đa 32 MiB khi tự chọn), nên định dạng và trình đọc không đổi.
 
 ## Số đo tham khảo
 
@@ -116,6 +117,22 @@ Một lần đo trên máy phát triển (Windows 11, 4 luồng logic, SSD, bả
 | `tzip test`, 1 luồng / 4 luồng | 0,47 s / 0,27 s | |
 
 Nén song song nhanh khoảng 1,75× (có kiểm tra) đến 2,1× (không kiểm tra) so với một luồng trên máy 4 luồng logic; một luồng cho kích thước và tốc độ gần bằng `tar.zst`. Giải nén cả 3600 tệp ra đĩa trong lần đo này bị giới hạn bởi việc ghi tệp (5–7 s cho mọi định dạng) nên không cho thấy lợi ích song song; lợi ích rõ hơn với ít tệp lớn và với `test`.
+
+### Mức High, Maximum và khối lớn
+
+Đo bằng `scripts/bench-tzip.ps1` (trung vị 3 lần, riêng Maximum 1 lần), Intel i3-8100 4 lõi, 32 GB RAM, Windows, bản build MinGW (`--release`), `--no-verify`, máy không chạy tác vụ khác (độ nhiễu thời gian vài chục phần trăm khi máy bận). Dữ liệu: một tệp nhật ký văn bản ASCII 375.302.785 byte (dòng ngắn ~55 byte, nhiều tên miền lặp lại). Đây **không phải cam kết hiệu năng**.
+
+| Mức | Trước: thời gian / dung lượng | Sau: thời gian / dung lượng |
+|---|---:|---:|
+| Fast | 0,89 s / 190.537.843 (50,77%) | không đổi (cùng thuật toán) |
+| Normal | 1,62 s / 173.077.889 (46,12%) | 1,58 s / 173.077.889 (46,12%) |
+| High (mới) | không có | 17,3 s / 139.820.063 (37,26%) |
+| Maximum | 79,3 s / 141.765.946 (37,77%) | 101,6 s / 132.621.562 (35,34%) |
+
+High đạt dung lượng ngang Maximum cũ trong khoảng 1/5 thời gian. Maximum mới nhỏ hơn 6,4% với thời gian tăng khoảng 28% và RAM đỉnh 448 -> 799 MB. Giải nén/kiểm tra không chậm đi đáng kể (`test` 0,60-0,65 s, `extract` 0,65-0,71 s cho cả ba). Tăng khối ở mức Normal gần như vô ích (4 MiB -> 64 MiB chỉ giảm 0,4%), nên Fast/Normal giữ khối 4 MiB.
+
+Bộ dữ liệu hỗn hợp (40 MiB nhật ký + 100 MiB dữ liệu ngẫu nhiên): Maximum 16,6 s -> 12,7 s và 119.178.226 -> 118.520.138 byte nhờ thăm dò khối không nén được; High 2,1 s / 119.295.207 byte.
+
 ## Toàn vẹn dữ liệu
 
 | Lớp | Phát hiện |

@@ -2,6 +2,10 @@
 
 ## Chưa phát hành
 
+### Bảo mật
+
+- Rà soát RCE/thực thi ngoài ý muốn: cờ bảo trì `--cli-register`/`--cli-unregister`/`--shell-uninstall` của `tzip-desktop` chỉ được nhận khi là đối số đầu tiên (trước đây bất kỳ đối số nào, kể cả tên tệp sau `--`); menu chuột phải trên Linux escape đúng đường dẫn ứng dụng trong script Nautilus (`'...'`) và `Exec` của Dolphin/Nemo (Desktop Entry), ghi tệp qua tệp tạm + đổi tên (không ghi xuyên symlink), từ chối đường dẫn có ký tự điều khiển; `explorer.exe` được gọi bằng đường dẫn tuyệt đối; CLI không còn in nguyên ký tự điều khiển/bidi từ tên mục (chống chèn escape terminal); CSP thêm `object-src`, `base-uri`, `form-action`, `frame-src`; TZIP giới hạn số luồng theo kích thước khối (chống dùng bộ nhớ không giới hạn từ header độc hại) và thu hẹp trần tham số Argon2id (256 MiB, 8 lượt, 8 luồng); CI: ghim action theo SHA, quyền `GITHUB_TOKEN` tối thiểu, job `cargo audit`/`npm audit`, Dependabot; thêm test đột biến (`tests/malformed.rs`) và test junction/tên Windows.
+
 ### Thêm
 
 - Phát hành tự động: workflow Release tính version từ git tag + Conventional Commits (`scripts/next-version.sh`, có dự phòng cho commit sai chuẩn và ghi đè bằng `workflow_dispatch`/`Release-As`), build Linux (deb, rpm, AppImage; amd64 + arm64), Windows (NSIS, MSI, portable), macOS (universal dmg) và CLI, tạo GitHub Release kèm `SHA256SUMS`; kho APT + RPM ký GPG trên GitHub Pages (`https://tinyactive.github.io/tzip/`); job `Commit lint`, hook `commit-msg`, `CONTRIBUTING.md`, `docs/RELEASING.md`. Gói deb/rpm cài thêm lệnh `tzip`. `tauri.conf.json` không còn khai báo `version` (lấy từ `Cargo.toml`).

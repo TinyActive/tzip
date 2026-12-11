@@ -21,8 +21,35 @@ pub(crate) fn data_home() -> Result<PathBuf> {
         .ok_or_else(|| ShellError::Unsupported("neither XDG_DATA_HOME nor HOME is set".into()))
 }
 
-fn exec_line(exe: &Path, item: ItemId, files: &str) -> String {
-    let mut s = format!("\"{}\"", exe.display());
+/// POSIX shell single-quoting: nothing inside is interpreted (`$`, backticks, `\`, `"`).
+pub(crate) fn sh_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// Desktop Entry `Exec` argument: double-quoted with `"`, `` ` ``, `$` and `\` escaped (Exec quoting), then the
+/// string-value escaping of the key file (`\` -> `\\`) and `%` -> `%%` so the path can never form a field code.
+pub(crate) fn desktop_quote(s: &str) -> String {
+    let mut quoted = String::with_capacity(s.len() + 2);
+    quoted.push('"');
+    for c in s.chars() {
+        if matches!(c, '"' | '`' | '$' | '\\') {
+            quoted.push('\\');
+        }
+        quoted.push(c);
+    }
+    quoted.push('"');
+    quoted.replace('\\', "\\\\").replace('%', "%%")
+}
+
+fn check_exe(exe: &Path) -> Result<()> {
+    if exe.to_string_lossy().chars().any(char::is_control) {
+        return Err(ShellError::Unsupported("the application path contains control characters".into()));
+    }
+    Ok(())
+}
+
+fn exec_line(exe: &Path, item: ItemId, files: &str, quote: fn(&str) -> String) -> String {
+    let mut s = quote(&exe.to_string_lossy());
     for a in item.action_args() {
         s.push(' ');
         s.push_str(a);
@@ -31,11 +58,32 @@ fn exec_line(exe: &Path, item: ItemId, files: &str) -> String {
     s
 }
 
-fn write(path: &Path, content: &str) -> Result<()> {
+/// Writes through a fresh temporary file and renames it over `path`, so an existing symlink at `path` is replaced
+/// instead of being written through.
+#[cfg_attr(not(unix), allow(unused_variables))]
+fn write(path: &Path, content: &str, mode: Option<u32>) -> Result<()> {
+    use std::io::Write;
+    let io = |what: &str, e| ShellError::io(format!("{what} {}", path.display()), e);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| ShellError::io(format!("cannot create {}", dir.display()), e))?;
     }
-    fs::write(path, content).map_err(|e| ShellError::io(format!("cannot write {}", path.display()), e))
+    let tmp = path.with_file_name(format!(".{}.tzip-tmp", path.file_name().map(|n| n.to_string_lossy()).unwrap_or_default()));
+    let _ = fs::remove_file(&tmp);
+    let result = (|| -> std::io::Result<()> {
+        let mut f = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        f.write_all(content.as_bytes())?;
+        #[cfg(unix)]
+        if let Some(m) = mode {
+            use std::os::unix::fs::PermissionsExt;
+            f.set_permissions(fs::Permissions::from_mode(m))?;
+        }
+        drop(f);
+        fs::rename(&tmp, path)
+    })();
+    result.map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        io("cannot write", e)
+    })
 }
 
 fn dolphin(dir: &Path, name: &str, mime: &str, items: &[ItemId], exe: &Path, s: &ShellSettings) -> Result<()> {
@@ -49,21 +97,23 @@ fn dolphin(dir: &Path, name: &str, mime: &str, items: &[ItemId], exe: &Path, s: 
     }
     for i in items {
         let label = if s.cascade { i.label(s.lang).to_string() } else { format!("TZip: {}", i.label(s.lang)) };
-        out.push_str(&format!("\n[Desktop Action {}]\nName={label}\nExec={}\n", i.key(), exec_line(exe, *i, "%F")));
+        out.push_str(&format!("\n[Desktop Action {}]\nName={label}\nExec={}\n", i.key(), exec_line(exe, *i, "%F", desktop_quote)));
     }
-    write(&dir.join(format!("{name}.desktop")), &out)
+    write(&dir.join(format!("{name}.desktop")), &out, None)
 }
 
 fn nemo(dir: &Path, items: &[ItemId], exe: &Path, s: &ShellSettings) -> Result<()> {
     let extensions = ARCHIVE_EXTENSIONS.iter().map(|e| e.trim_start_matches('.')).collect::<Vec<_>>().join(";");
     for i in items {
         let label = format!("TZip: {}", i.label(s.lang));
-        let mut out =
-            format!("[Nemo Action]\nName={label}\nComment={label}\nExec={}\nSelection=notnone\nQuote=double\n", exec_line(exe, *i, "%F"));
+        let mut out = format!(
+            "[Nemo Action]\nName={label}\nComment={label}\nExec={}\nSelection=notnone\nQuote=double\n",
+            exec_line(exe, *i, "%F", desktop_quote)
+        );
         if i.applies_to() == AppliesTo::Archives {
             out.push_str(&format!("Extensions={extensions};\n"));
         }
-        write(&dir.join(format!("tzip-{}.nemo_action", i.key())), &out)?;
+        write(&dir.join(format!("tzip-{}.nemo_action", i.key())), &out, None)?;
     }
     Ok(())
 }
@@ -71,19 +121,15 @@ fn nemo(dir: &Path, items: &[ItemId], exe: &Path, s: &ShellSettings) -> Result<(
 fn nautilus(dir: &Path, items: &[ItemId], exe: &Path, s: &ShellSettings) -> Result<()> {
     for i in items {
         let path = if s.cascade { dir.join("TZip").join(i.label(s.lang)) } else { dir.join(format!("TZip - {}", i.label(s.lang))) };
-        let script = format!("#!/bin/sh\nIFS='\n'\nset -f\nexec {}\n", exec_line(exe, *i, "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS"));
-        write(&path, &script)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
-                .map_err(|e| ShellError::io(format!("cannot chmod {}", path.display()), e))?;
-        }
+        let script =
+            format!("#!/bin/sh\nIFS='\n'\nset -f\nexec {}\n", exec_line(exe, *i, "$NAUTILUS_SCRIPT_SELECTED_FILE_PATHS", sh_quote));
+        write(&path, &script, Some(0o755))?;
     }
     Ok(())
 }
 
 pub(crate) fn install_at(data_home: &Path, exe: &Path, s: &ShellSettings) -> Result<()> {
+    check_exe(exe)?;
     uninstall_at(data_home)?;
     let sources = s.items_for(AppliesTo::Sources);
     let archives = s.items_for(AppliesTo::Archives);
@@ -101,7 +147,7 @@ fn remove_matching(dir: &Path, pred: impl Fn(&str) -> bool) -> Result<()> {
         let name = e.file_name().to_string_lossy().into_owned();
         if pred(&name) {
             let p = e.path();
-            let r = if p.is_dir() { fs::remove_dir_all(&p) } else { fs::remove_file(&p) };
+            let r = if fs::symlink_metadata(&p).is_ok_and(|m| m.is_dir()) { fs::remove_dir_all(&p) } else { fs::remove_file(&p) };
             r.map_err(|err| ShellError::io(format!("cannot remove {}", p.display()), err))?;
         }
     }
@@ -163,6 +209,37 @@ mod tests {
     }
 
     #[test]
+    fn hostile_application_paths_cannot_inject_commands() {
+        assert_eq!(sh_quote("/opt/TZip/tzip-desktop"), "'/opt/TZip/tzip-desktop'");
+        assert_eq!(sh_quote("/tmp/a'$(id)`id`\"b"), "'/tmp/a'\\''$(id)`id`\"b'");
+        assert_eq!(desktop_quote("/opt/TZip/tzip-desktop"), "\"/opt/TZip/tzip-desktop\"");
+        assert_eq!(desktop_quote("/tmp/a\"$(id)`x`\\%f"), "\"/tmp/a\\\\\"\\\\$(id)\\\\`x\\\\`\\\\\\\\%%f\"");
+        let d = tmp("hostile");
+        let exe = Path::new("/tmp/we ird/$(touch pwned)`x`'\"%F/tzip-desktop");
+        install_at(&d, exe, &ShellSettings::default()).unwrap();
+        let script = fs::read_to_string(d.join("nautilus/scripts/TZip/Giải nén tại đây")).unwrap();
+        assert!(script.contains("exec '/tmp/we ird/$(touch pwned)`x`'\\''\"%F/tzip-desktop' extract-here -- "), "{script}");
+        let x = fs::read_to_string(d.join("kio/servicemenus/tzip-extract.desktop")).unwrap();
+        assert!(x.contains("%%F/tzip-desktop") && !x.contains("pwned)`x`'\"%F"), "{x}");
+        assert!(install_at(&d, Path::new("/tmp/a\nExec=evil"), &ShellSettings::default()).is_err());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn installing_replaces_symlinks_instead_of_writing_through_them() {
+        let d = tmp("symlink");
+        let victim = d.join("victim.txt");
+        fs::write(&victim, "keep").unwrap();
+        fs::create_dir_all(d.join("kio/servicemenus")).unwrap();
+        std::os::unix::fs::symlink(&victim, d.join("kio/servicemenus/tzip-extract.desktop")).unwrap();
+        write(&d.join("kio/servicemenus/tzip-extract.desktop"), "new", None).unwrap();
+        assert_eq!(fs::read_to_string(&victim).unwrap(), "keep");
+        assert_eq!(fs::read_to_string(d.join("kio/servicemenus/tzip-extract.desktop")).unwrap(), "new");
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
     fn flat_mode_english_and_user_selected_items() {
         let d = tmp("flat");
         let s = ShellSettings { items: [ItemId::ExtractHere].into_iter().collect(), cascade: false, lang: Lang::En };
@@ -177,8 +254,8 @@ mod tests {
     #[test]
     fn uninstall_removes_only_our_files() {
         let d = tmp("un");
-        write(&d.join("kio/servicemenus/other.desktop"), "x").unwrap();
-        write(&d.join("nautilus/scripts/My script"), "x").unwrap();
+        write(&d.join("kio/servicemenus/other.desktop"), "x", None).unwrap();
+        write(&d.join("nautilus/scripts/My script"), "x", None).unwrap();
         install_at(&d, Path::new("/usr/bin/tzip-desktop"), &ShellSettings::default()).unwrap();
         uninstall_at(&d).unwrap();
         assert!(!is_installed_at(&d));

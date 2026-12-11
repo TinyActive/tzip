@@ -424,9 +424,16 @@ fn run_cli_path(register: bool) -> i32 {
     }
 }
 
+/// Maintenance flags are honoured only as the first argument, so a file name that is passed to the app
+/// (always after `--`, or at least never first) can never trigger them.
+fn internal_flag<I: IntoIterator<Item = String>>(args: I) -> Option<String> {
+    args.into_iter().nth(1).filter(|a| matches!(a.as_str(), "--shell-uninstall" | "--cli-register" | "--cli-unregister"))
+}
+
 pub fn run() {
+    let flag = internal_flag(std::env::args());
     // Invoked by the uninstaller (before the files are removed): drop the context-menu entries and exit.
-    if std::env::args().any(|a| a == "--shell-uninstall") {
+    if flag.as_deref() == Some("--shell-uninstall") {
         let _ = archive_shell::uninstall();
         let _ = archive_shell::assoc_remove_all();
         if let Ok(exe) = std::env::current_exe() {
@@ -435,7 +442,7 @@ pub fn run() {
         return;
     }
     // Invoked by the installers (and CI) right after installation: put the `tzip` command on PATH and exit.
-    if let Some(register) = std::env::args().find_map(|a| match a.as_str() {
+    if let Some(register) = flag.as_deref().and_then(|a| match a {
         "--cli-register" => Some(true),
         "--cli-unregister" => Some(false),
         _ => None,
@@ -497,6 +504,17 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn maintenance_flags_only_count_as_the_first_argument() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert_eq!(internal_flag(s(&["tzip-desktop", "--cli-register"])).as_deref(), Some("--cli-register"));
+        assert_eq!(internal_flag(s(&["tzip-desktop", "--shell-uninstall"])).as_deref(), Some("--shell-uninstall"));
+        assert!(internal_flag(s(&["tzip-desktop", "open", "--", "--shell-uninstall"])).is_none());
+        assert!(internal_flag(s(&["tzip-desktop", "--", "--cli-register"])).is_none());
+        assert!(internal_flag(s(&["tzip-desktop", "a.zip", "--cli-unregister"])).is_none());
+        assert!(internal_flag(s(&["tzip-desktop"])).is_none());
+    }
 
     #[test]
     fn describes_files_dirs_and_missing_paths() {

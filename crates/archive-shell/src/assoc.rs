@@ -115,7 +115,11 @@ pub fn assoc_remove_all() -> Result<()> {
 pub fn open_default_apps_settings() -> Result<()> {
     #[cfg(windows)]
     {
-        std::process::Command::new("explorer.exe")
+        let explorer = std::env::var_os("SystemRoot")
+            .map(|root| std::path::PathBuf::from(root).join("explorer.exe"))
+            .filter(|p| p.is_file())
+            .unwrap_or_else(|| "explorer.exe".into());
+        std::process::Command::new(explorer)
             .arg("ms-settings:defaultapps?registeredAppUser=TZip")
             .spawn()
             .map(|_| ())
